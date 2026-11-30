@@ -301,7 +301,7 @@ jobs:
 
       - name: Set up Cosign
         if: steps.publish_ref.outputs.publish == 'true'
-        uses: sigstore/cosign-installer@v4.1.3
+        uses: sigstore/cosign-installer@v4.1.4
 
       - name: Configure Docker Buildx
         if: steps.publish_ref.outputs.publish == 'true'
