@@ -24,7 +24,8 @@ pub struct AdminOperationLog {
     /// User-agent string of the admin's client.
     pub user_agent: Option<String>,
     /// When the operation occurred.
-    pub created_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: time::OffsetDateTime,
 }
 
 /// Types of admin operations.
@@ -91,7 +92,8 @@ pub struct AccountSecurityEvent {
     /// User-agent string associated with the event.
     pub user_agent: Option<String>,
     /// When the event occurred.
-    pub created_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: time::OffsetDateTime,
 }
 
 /// Types of security events.

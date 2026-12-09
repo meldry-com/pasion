@@ -1,8 +1,6 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{
     BrowserSession, Clock, Page, Pagination, UpstreamOAuthAuthorizationSession, User, UserEmail,
     UserEmailAuthentication, UserEmailAuthenticationCode, UserEmailPatch, UserRegistration, new_id,
@@ -10,6 +8,7 @@ use pasion_data::{
     user::{UserEmailFilter, UserEmailRepository},
 };
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -37,12 +36,12 @@ struct UserEmailLookup {
     id: Uuid,
     user_id: Uuid,
     email: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    updated_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    confirmed_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    updated_at: OffsetDateTime,
+
+    confirmed_at: Option<OffsetDateTime>,
     is_primary: bool,
 }
 
@@ -73,10 +72,10 @@ struct UserEmailAuthenticationLookup {
     user_session_id: Option<Uuid>,
     user_registration_id: Option<Uuid>,
     email: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    completed_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    completed_at: Option<OffsetDateTime>,
 }
 
 impl From<UserEmailAuthenticationLookup> for UserEmailAuthentication {
@@ -98,10 +97,10 @@ struct UserEmailAuthenticationCodeLookup {
     id: Uuid,
     user_email_authentication_id: Uuid,
     code: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    expires_at: Timestamp,
+
+    created_at: OffsetDateTime,
+
+    expires_at: OffsetDateTime,
 }
 
 impl From<UserEmailAuthenticationCodeLookup> for UserEmailAuthenticationCode {
@@ -123,11 +122,11 @@ struct NewUserEmail {
     id: Uuid,
     user_id: Uuid,
     email: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    updated_at: Timestamp,
-    confirmed_at: Option<jiff_diesel::Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    updated_at: OffsetDateTime,
+    confirmed_at: Option<time::OffsetDateTime>,
     is_primary: bool,
 }
 
@@ -139,8 +138,8 @@ struct NewUserEmailAuthentication {
     user_session_id: Option<Uuid>,
     user_registration_id: Option<Uuid>,
     email: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 /// Insertable row for creating a new user email authentication code
@@ -150,10 +149,10 @@ struct NewUserEmailAuthenticationCode {
     id: Uuid,
     user_email_authentication_id: Uuid,
     code: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    expires_at: Timestamp,
+
+    created_at: OffsetDateTime,
+
+    expires_at: OffsetDateTime,
 }
 
 #[async_trait]
@@ -430,7 +429,7 @@ impl UserEmailRepository for PgUserEmailRepository<'_> {
             )
             .set((
                 user_emails::is_primary.eq(false),
-                user_emails::updated_at.eq(user_email.updated_at.to_diesel()),
+                user_emails::updated_at.eq(user_email.updated_at),
             ))
             .execute(self.conn)
             .await?;
@@ -439,8 +438,8 @@ impl UserEmailRepository for PgUserEmailRepository<'_> {
         let rows_affected = diesel::update(user_emails::table.find(Uuid::from(user_email.id)))
             .set((
                 user_emails::email.eq(&user_email.email),
-                user_emails::updated_at.eq(user_email.updated_at.to_diesel()),
-                user_emails::confirmed_at.eq(user_email.confirmed_at.to_diesel()),
+                user_emails::updated_at.eq(user_email.updated_at),
+                user_emails::confirmed_at.eq(user_email.confirmed_at),
                 user_emails::is_primary.eq(user_email.is_primary),
             ))
             .execute(self.conn)
@@ -605,7 +604,7 @@ impl UserEmailRepository for PgUserEmailRepository<'_> {
         &mut self,
         rng: &mut (dyn RngCore + Send),
         clock: &dyn Clock,
-        duration: jiff::SignedDuration,
+        duration: time::Duration,
         user_email_authentication: &UserEmailAuthentication,
         code: String,
     ) -> Result<UserEmailAuthenticationCode, Self::Error> {
@@ -635,8 +634,8 @@ impl UserEmailRepository for PgUserEmailRepository<'_> {
             .do_update()
             .set((
                 user_email_authentication_codes::id.eq(Uuid::from(id)),
-                user_email_authentication_codes::created_at.eq(created_at.to_diesel()),
-                user_email_authentication_codes::expires_at.eq(expires_at.to_diesel()),
+                user_email_authentication_codes::created_at.eq(created_at),
+                user_email_authentication_codes::expires_at.eq(expires_at),
             ))
             .execute(self.conn)
             .await?;
@@ -730,7 +729,7 @@ impl UserEmailRepository for PgUserEmailRepository<'_> {
                 .find(Uuid::from(user_email_authentication.id))
                 .filter(user_email_authentications::completed_at.is_null()),
         )
-        .set(user_email_authentications::completed_at.eq(Some(completed_at).to_diesel()))
+        .set(user_email_authentications::completed_at.eq(Some(completed_at)))
         .execute(self.conn)
         .await?;
 
@@ -769,7 +768,7 @@ impl UserEmailRepository for PgUserEmailRepository<'_> {
                 .find(Uuid::from(user_email_authentication.id))
                 .filter(user_email_authentications::completed_at.is_null()),
         )
-        .set(user_email_authentications::completed_at.eq(Some(completed_at).to_diesel()))
+        .set(user_email_authentications::completed_at.eq(Some(completed_at)))
         .execute(self.conn)
         .await?;
 

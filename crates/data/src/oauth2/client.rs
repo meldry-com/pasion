@@ -323,7 +323,7 @@ impl Client {
     }
 
     #[doc(hidden)]
-    pub fn samples(now: jiff::Timestamp, rng: &mut impl RngCore) -> Vec<Client> {
+    pub fn samples(now: time::OffsetDateTime, rng: &mut impl RngCore) -> Vec<Client> {
         vec![
             // A client with all the URIs set
             Self {

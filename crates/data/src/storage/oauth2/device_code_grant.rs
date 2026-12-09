@@ -1,10 +1,10 @@
 use std::net::IpAddr;
 
 use async_trait::async_trait;
-use jiff::SignedDuration;
 use oauth2_types::scope::Scope;
 use pasion_data::{BrowserSession, Client, Clock, DeviceCodeGrant, Session};
 use rand_core::RngCore;
+use time::Duration as SignedDuration;
 use ulid::Ulid;
 
 use crate::repository_impl;

@@ -3,12 +3,12 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
 use pasion_data::{
     AccountContactPoint, AccountIdentityBinding, ContactChannel, IdentityProviderType,
     account::{AccountRepository, AccountSecuritySummary},
     audit::AccountSecurityEvent,
 };
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -44,8 +44,8 @@ struct UserEmailRow {
     id: Uuid,
     user_id: Uuid,
     email: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Queryable, Selectable)]
@@ -54,8 +54,8 @@ struct UserPhoneRow {
     id: Uuid,
     user_id: Uuid,
     phone: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Queryable, Selectable)]
@@ -67,8 +67,8 @@ struct AccountSecurityEventRow {
     metadata: serde_json::Value,
     ip_address: Option<ipnetwork::IpNetwork>,
     user_agent: Option<String>,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 impl TryFrom<AccountSecurityEventRow> for AccountSecurityEvent {
@@ -190,7 +190,7 @@ impl AccountRepository for PgAccountRepository<'_> {
             Uuid,
             Uuid,
             String,
-            jiff_diesel::Timestamp,
+            time::OffsetDateTime,
             Option<String>,
             Uuid,
         )> = upstream_oauth_links::table
@@ -223,7 +223,7 @@ impl AccountRepository for PgAccountRepository<'_> {
                         external_subject: subject,
                         external_display_name: human_name,
                         metadata: serde_json::Value::Object(serde_json::Map::new()),
-                        created_at: created_at.to_jiff(),
+                        created_at: created_at,
                         last_used_at: None,
                     }
                 },

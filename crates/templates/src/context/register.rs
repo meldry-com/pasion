@@ -3,10 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use jiff::Timestamp;
 use pasion_data::{PostAuthAction, UpstreamOAuthProvider, UserEmailAuthentication};
 use rand_core::RngCore as Rng;
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use ulid::Ulid;
 
 use super::{
@@ -73,7 +73,7 @@ impl RegisterContext {
 
 impl TemplateContext for RegisterContext {
     fn sample<R: Rng>(
-        _now: Timestamp,
+        _now: OffsetDateTime,
         _rng: &mut R,
         _locales: &[pasion_i18n::DataLocale],
     ) -> BTreeMap<SampleIdentifier, Self> {
@@ -112,7 +112,7 @@ impl PasswordRegisterContext {
 
 impl TemplateContext for PasswordRegisterContext {
     fn sample<R: Rng>(
-        _now: Timestamp,
+        _now: OffsetDateTime,
         _rng: &mut R,
         _locales: &[pasion_i18n::DataLocale],
     ) -> BTreeMap<SampleIdentifier, Self> {
@@ -165,7 +165,7 @@ impl RegisterStepsVerifyEmailContext {
 
 impl TemplateContext for RegisterStepsVerifyEmailContext {
     fn sample<R: Rng>(
-        now: Timestamp,
+        now: OffsetDateTime,
         rng: &mut R,
         _locales: &[pasion_i18n::DataLocale],
     ) -> BTreeMap<SampleIdentifier, Self> {
@@ -203,7 +203,7 @@ impl RegisterStepsEmailInUseContext {
 
 impl TemplateContext for RegisterStepsEmailInUseContext {
     fn sample<R: Rng>(
-        _now: Timestamp,
+        _now: OffsetDateTime,
         _rng: &mut R,
         _locales: &[pasion_i18n::DataLocale],
     ) -> BTreeMap<SampleIdentifier, Self> {
@@ -255,7 +255,7 @@ impl RegisterStepsDisplayNameContext {
 
 impl TemplateContext for RegisterStepsDisplayNameContext {
     fn sample<R: Rng>(
-        _now: Timestamp,
+        _now: OffsetDateTime,
         _rng: &mut R,
         _locales: &[pasion_i18n::DataLocale],
     ) -> BTreeMap<SampleIdentifier, Self> {
@@ -305,7 +305,7 @@ impl RegisterStepsRegistrationTokenContext {
 
 impl TemplateContext for RegisterStepsRegistrationTokenContext {
     fn sample<R: Rng>(
-        _now: Timestamp,
+        _now: OffsetDateTime,
         _rng: &mut R,
         _locales: &[pasion_i18n::DataLocale],
     ) -> BTreeMap<SampleIdentifier, Self> {

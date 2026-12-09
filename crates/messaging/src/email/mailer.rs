@@ -245,14 +245,14 @@ mod tests {
     }
 
     fn context() -> WithLanguage<EmailVerificationContext> {
-        let now = jiff::Timestamp::UNIX_EPOCH;
+        let now = time::OffsetDateTime::UNIX_EPOCH;
         EmailVerificationContext::new(
             UserEmailAuthenticationCode {
                 id: "01ARZ3NDEKTSV4RRFFQ69G5FAV".parse().unwrap(),
                 user_email_authentication_id: "01ARZ3NDEKTSV4RRFFQ69G5FAW".parse().unwrap(),
                 code: "sensitive-verification-code-621098".to_owned(),
                 created_at: now,
-                expires_at: now + jiff::SignedDuration::from_mins(5),
+                expires_at: now + time::Duration::minutes(5),
             },
             None,
             None,

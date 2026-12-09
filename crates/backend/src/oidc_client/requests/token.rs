@@ -52,7 +52,7 @@ pub async fn request_access_token(
     client_credentials: ClientCredentials,
     token_endpoint: &Url,
     request: AccessTokenRequest,
-    now: jiff::Timestamp,
+    now: time::OffsetDateTime,
     rng: &mut impl Rng,
 ) -> Result<AccessTokenResponse, TokenRequestError> {
     tracing::debug!(?request, "Requesting access token...");

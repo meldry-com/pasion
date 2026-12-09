@@ -1,6 +1,5 @@
 use std::str::FromStr as _;
 
-use jiff::Timestamp;
 use oauth2_types::{
     pkce::{CodeChallengeError, CodeChallengeMethodExt},
     requests::ResponseMode,
@@ -10,6 +9,7 @@ use pasion_iana::oauth::PkceCodeChallengeMethod;
 use rand_core::RngCore;
 use ruma_common::UserId;
 use serde::Serialize;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use url::Url;
 
@@ -65,15 +65,15 @@ pub enum AuthorizationGrantStage {
     Pending,
     Fulfilled {
         session_id: Ulid,
-        fulfilled_at: Timestamp,
+        fulfilled_at: OffsetDateTime,
     },
     Exchanged {
         session_id: Ulid,
-        fulfilled_at: Timestamp,
-        exchanged_at: Timestamp,
+        fulfilled_at: OffsetDateTime,
+        exchanged_at: OffsetDateTime,
     },
     Cancelled {
-        cancelled_at: Timestamp,
+        cancelled_at: OffsetDateTime,
     },
 }
 
@@ -85,7 +85,7 @@ impl AuthorizationGrantStage {
 
     fn fulfill(
         self,
-        fulfilled_at: Timestamp,
+        fulfilled_at: OffsetDateTime,
         session: &Session,
     ) -> Result<Self, InvalidTransitionError> {
         match self {
@@ -97,7 +97,7 @@ impl AuthorizationGrantStage {
         }
     }
 
-    fn exchange(self, exchanged_at: Timestamp) -> Result<Self, InvalidTransitionError> {
+    fn exchange(self, exchanged_at: OffsetDateTime) -> Result<Self, InvalidTransitionError> {
         match self {
             Self::Fulfilled {
                 fulfilled_at,
@@ -111,7 +111,7 @@ impl AuthorizationGrantStage {
         }
     }
 
-    fn cancel(self, cancelled_at: Timestamp) -> Result<Self, InvalidTransitionError> {
+    fn cancel(self, cancelled_at: OffsetDateTime) -> Result<Self, InvalidTransitionError> {
         match self {
             Self::Pending => Ok(Self::Cancelled { cancelled_at }),
             _ => Err(InvalidTransitionError),
@@ -165,7 +165,8 @@ pub struct AuthorizationGrant {
     pub nonce: Option<String>,
     pub response_mode: ResponseMode,
     pub response_type_id_token: bool,
-    pub created_at: Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     /// Pasion-original: login hint passed through the authorization request.
     pub login_hint: Option<String>,
     /// Pasion-original: preferred locale from the authorization request.
@@ -213,7 +214,10 @@ impl AuthorizationGrant {
     /// Returns an error if the authorization grant is not [`Fulfilled`].
     ///
     /// [`Fulfilled`]: AuthorizationGrantStage::Fulfilled
-    pub fn exchange(mut self, exchanged_at: Timestamp) -> Result<Self, InvalidTransitionError> {
+    pub fn exchange(
+        mut self,
+        exchanged_at: OffsetDateTime,
+    ) -> Result<Self, InvalidTransitionError> {
         self.stage = self.stage.exchange(exchanged_at)?;
         Ok(self)
     }
@@ -227,7 +231,7 @@ impl AuthorizationGrant {
     /// [`Pending`]: AuthorizationGrantStage::Pending
     pub fn fulfill(
         mut self,
-        fulfilled_at: Timestamp,
+        fulfilled_at: OffsetDateTime,
         session: &Session,
     ) -> Result<Self, InvalidTransitionError> {
         self.stage = self.stage.fulfill(fulfilled_at, session)?;
@@ -245,13 +249,13 @@ impl AuthorizationGrant {
     /// # TODO
     ///
     /// This appears to be unused
-    pub fn cancel(mut self, canceld_at: Timestamp) -> Result<Self, InvalidTransitionError> {
+    pub fn cancel(mut self, canceld_at: OffsetDateTime) -> Result<Self, InvalidTransitionError> {
         self.stage = self.stage.cancel(canceld_at)?;
         Ok(self)
     }
 
     #[doc(hidden)]
-    pub fn sample(now: Timestamp, rng: &mut impl RngCore) -> Self {
+    pub fn sample(now: OffsetDateTime, rng: &mut impl RngCore) -> Self {
         Self {
             id: crate::new_id(now, rng),
             stage: AuthorizationGrantStage::Pending,

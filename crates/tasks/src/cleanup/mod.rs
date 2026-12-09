@@ -24,9 +24,9 @@ pub(crate) fn log_cleanup_result(processed: usize, empty: &'static str, done: &'
     }
 }
 
-pub(crate) fn ulid_upper_bound(cutoff: jiff::Timestamp) -> Ulid {
+pub(crate) fn ulid_upper_bound(cutoff: time::OffsetDateTime) -> Ulid {
     Ulid::from_parts(
-        u64::try_from(cutoff.as_millisecond()).unwrap_or(u64::MIN),
+        u64::try_from(cutoff.unix_timestamp_nanos().div_euclid(1_000_000)).unwrap_or(u64::MIN),
         u128::MAX,
     )
 }

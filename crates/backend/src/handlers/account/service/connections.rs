@@ -17,7 +17,7 @@ pub struct LinkedAccountSummary {
     pub provider_brand: Option<String>,
     pub subject: String,
     pub human_account_name: Option<String>,
-    pub created_at: jiff::Timestamp,
+    pub created_at: time::OffsetDateTime,
 }
 
 #[derive(Debug, Error)]

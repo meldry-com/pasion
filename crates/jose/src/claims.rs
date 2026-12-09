@@ -8,11 +8,11 @@
 use std::{collections::HashMap, convert::Infallible, ops::Deref};
 
 use base64ct::{Base64UrlUnpadded, Encoding};
-use jiff::SignedDuration;
 use pasion_iana::jose::JsonWebSignatureAlg;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256, Sha384, Sha512};
 use thiserror::Error;
+use time::Duration as SignedDuration;
 
 // ---------------------------------------------------------------------------
 // Core error type
@@ -247,7 +247,7 @@ where
 /// Controls how temporal claims (`nbf`, `exp`, `iat`) are validated.
 #[derive(Debug, Clone)]
 pub struct TimeOptions {
-    when: jiff::Timestamp,
+    when: time::OffsetDateTime,
     leeway: SignedDuration,
 }
 
@@ -256,10 +256,10 @@ const DEFAULT_LEEWAY_SECS: i64 = 5 * 60;
 
 impl TimeOptions {
     #[must_use]
-    pub fn new(when: jiff::Timestamp) -> Self {
+    pub fn new(when: time::OffsetDateTime) -> Self {
         Self {
             when,
-            leeway: SignedDuration::from_secs(DEFAULT_LEEWAY_SECS),
+            leeway: SignedDuration::seconds(DEFAULT_LEEWAY_SECS),
         }
     }
 
@@ -530,33 +530,18 @@ impl<'a, T> From<&'a T> for Contains<'a, T> {
 /// A UTC timestamp that serializes as a UNIX epoch integer (seconds).
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(transparent)]
-pub struct Timestamp(
-    #[serde(
-        deserialize_with = "jiff::fmt::serde::timestamp::second::required::deserialize",
-        serialize_with = "serialize_epoch_seconds"
-    )]
-    jiff::Timestamp,
-);
-
-fn serialize_epoch_seconds<S: serde::Serializer>(
-    value: &jiff::Timestamp,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    // NumericDate uses the whole second containing the instant, including before
-    // 1970.
-    serializer.serialize_i64(value.as_second() - i64::from(value.subsec_nanosecond() < 0))
-}
+pub struct Timestamp(#[serde(with = "time::serde::timestamp")] time::OffsetDateTime);
 
 impl Deref for Timestamp {
-    type Target = jiff::Timestamp;
+    type Target = time::OffsetDateTime;
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl From<jiff::Timestamp> for Timestamp {
-    fn from(value: jiff::Timestamp) -> Self {
+impl From<time::OffsetDateTime> for Timestamp {
+    fn from(value: time::OffsetDateTime) -> Self {
         Timestamp(value)
     }
 }
@@ -766,8 +751,12 @@ mod tests {
     // -----------------------------------------------------------------------
 
     /// Builds a standard set of JWT claims at a known point in time.
-    fn standard_claims_fixture() -> (jiff::Timestamp, HashMap<String, serde_json::Value>) {
-        let now = "2018-01-18T01:30:22Z".parse::<jiff::Timestamp>().unwrap();
+    fn standard_claims_fixture() -> (time::OffsetDateTime, HashMap<String, serde_json::Value>) {
+        let now = time::OffsetDateTime::parse(
+            "2018-01-18T01:30:22Z",
+            &time::format_description::well_known::Rfc3339,
+        )
+        .unwrap();
         let claims = serde_json::json!({
             "iss": "https://foo.com",
             "sub": "johndoe",
@@ -781,8 +770,12 @@ mod tests {
     }
 
     /// Reference time used across multiple tests.
-    fn reference_time() -> jiff::Timestamp {
-        "2018-01-18T01:30:22Z".parse::<jiff::Timestamp>().unwrap()
+    fn reference_time() -> time::OffsetDateTime {
+        time::OffsetDateTime::parse(
+            "2018-01-18T01:30:22Z",
+            &time::format_description::well_known::Rfc3339,
+        )
+        .unwrap()
     }
 
     /// Builds claims with deliberately wrong types for negative testing.
@@ -805,7 +798,7 @@ mod tests {
 
     #[test]
     fn negative_fractional_numeric_date_uses_the_preceding_second() {
-        let instant = Timestamp("1969-12-31T23:59:59.500Z".parse().unwrap());
+        let instant = Timestamp(time::macros::datetime!(1969-12-31 23:59:59.500 UTC));
         assert_eq!(
             serde_json::to_value(instant).unwrap(),
             serde_json::json!(-1)
@@ -894,7 +887,7 @@ mod tests {
     #[test]
     fn extract_all_standard_claims() {
         let (now, mut claims) = standard_claims_fixture();
-        let expiration = now + SignedDuration::from_secs(300);
+        let expiration = now + SignedDuration::seconds(300);
         let time_options = TimeOptions::new(now).leeway(SignedDuration::ZERO);
 
         let iss = ISS
@@ -952,7 +945,7 @@ mod tests {
         }
 
         // Scenario 2: 1 minute before claim time, zero leeway => iat/nbf fail
-        let earlier = now - SignedDuration::from_secs(60);
+        let earlier = now - SignedDuration::seconds(60);
         {
             let mut c = base.clone();
             let opts = TimeOptions::new(earlier).leeway(SignedDuration::ZERO);
@@ -970,14 +963,14 @@ mod tests {
         // Scenario 3: 1 minute before, 2-minute leeway => all pass
         {
             let mut c = base.clone();
-            let opts = TimeOptions::new(earlier).leeway(SignedDuration::from_secs(120));
+            let opts = TimeOptions::new(earlier).leeway(SignedDuration::seconds(120));
             assert!(IAT.extract_required_with_options(&mut c, &opts).is_ok());
             assert!(NBF.extract_required_with_options(&mut c, &opts).is_ok());
             assert!(EXP.extract_required_with_options(&mut c, &opts).is_ok());
         }
 
         // Scenario 4: well past expiration, zero leeway => exp fails
-        let later = now + SignedDuration::from_secs(7 * 60);
+        let later = now + SignedDuration::seconds(7 * 60);
         {
             let mut c = base.clone();
             let opts = TimeOptions::new(later).leeway(SignedDuration::ZERO);
@@ -992,7 +985,7 @@ mod tests {
         // Scenario 5: past expiration but within 2-minute leeway
         {
             let mut c = base;
-            let opts = TimeOptions::new(later).leeway(SignedDuration::from_mins(2));
+            let opts = TimeOptions::new(later).leeway(SignedDuration::minutes(2));
             assert!(IAT.extract_required_with_options(&mut c, &opts).is_ok());
             assert!(NBF.extract_required_with_options(&mut c, &opts).is_ok());
             assert!(EXP.extract_required_with_options(&mut c, &opts).is_ok());

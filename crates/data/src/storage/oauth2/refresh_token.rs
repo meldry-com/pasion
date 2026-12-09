@@ -1,7 +1,7 @@
 use async_trait::async_trait;
-use jiff::Timestamp;
 use pasion_data::{AccessToken, Clock, RefreshToken, Session};
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 
 use crate::repository_impl;
@@ -123,10 +123,10 @@ pub trait OAuth2RefreshTokenRepository: Send + Sync {
     /// Returns [`Self::Error`] if the underlying repository fails
     async fn cleanup_revoked(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 
     /// Cleanup consumed refresh tokens that were consumed before a certain time
     ///
@@ -148,10 +148,10 @@ pub trait OAuth2RefreshTokenRepository: Send + Sync {
     /// Returns [`Self::Error`] if the underlying repository fails
     async fn cleanup_consumed(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 }
 
 repository_impl!(OAuth2RefreshTokenRepository:
@@ -186,15 +186,15 @@ repository_impl!(OAuth2RefreshTokenRepository:
 
     async fn cleanup_revoked(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 
     async fn cleanup_consumed(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 );

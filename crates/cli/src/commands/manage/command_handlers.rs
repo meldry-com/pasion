@@ -10,7 +10,6 @@ use std::process::ExitCode;
 
 use anyhow::Context;
 use figment::Figment;
-use jiff::SignedDuration;
 use pasion_backend::util::{diesel_pool_from_config, password_manager_from_config};
 use pasion_config::{ConfigurationSectionExt, DatabaseConfig, PasswordsConfig};
 use pasion_data::{
@@ -26,6 +25,7 @@ use pasion_data::{
     },
 };
 use rand_core::{RngCore, SeedableRng};
+use time::Duration as SignedDuration;
 use tracing::{error, info, info_span, warn};
 use zeroize::Zeroizing;
 
@@ -279,7 +279,7 @@ pub(super) async fn handle_issue_registration_token(
 
     // Calculate expiration time if provided
     let expires_at =
-        expires_in.map(|seconds| clock.now() + SignedDuration::from_secs(seconds.into()));
+        expires_in.map(|seconds| clock.now() + SignedDuration::seconds(seconds.into()));
 
     // Generate a token if not provided
     let token_str = token.unwrap_or_else(|| {

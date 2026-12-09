@@ -2,7 +2,6 @@ use std::{collections::BTreeMap, error::Error as StdError};
 
 use anyhow::Context;
 use async_trait::async_trait;
-use jiff::SignedDuration;
 use pasion_data::{
     BoxRepository, NotificationChannel, NotificationDelivery, NotificationDeliveryFailure,
     NotificationDeliveryStatus, NotificationDestination, NotificationEventActor,
@@ -27,6 +26,7 @@ use pasion_templates::{
 use rand_core::RngCore;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use time::Duration as SignedDuration;
 use tracing::{error, info, warn};
 use ulid::Ulid;
 
@@ -225,7 +225,7 @@ pub(crate) async fn send_email_authentication_code(
         .add_authentication_code(
             &mut rng,
             clock,
-            SignedDuration::from_mins(5),
+            SignedDuration::minutes(5),
             &user_email_authentication,
             code,
         )
@@ -310,7 +310,7 @@ pub(crate) async fn send_sms_authentication_code(
         .add_authentication_code(
             &mut rng,
             clock,
-            SignedDuration::from_mins(5),
+            SignedDuration::minutes(5),
             &user_phone_authentication,
             code,
         )
@@ -589,16 +589,17 @@ fn next_retry_delay(
     }
 
     let delay = match delivery.attempt_count {
-        1 => SignedDuration::from_secs(30),
-        2 => SignedDuration::from_mins(2),
-        3 if request.template_key == TEMPLATE_EMAIL_RECOVERY => SignedDuration::from_mins(10),
+        1 => SignedDuration::seconds(30),
+        2 => SignedDuration::minutes(2),
+        3 if request.template_key == TEMPLATE_EMAIL_RECOVERY => SignedDuration::minutes(10),
         _ => return None,
     };
 
     if matches!(
         request.template_key.as_str(),
         TEMPLATE_EMAIL_VERIFICATION | TEMPLATE_SMS_VERIFICATION
-    ) && request.created_at + SignedDuration::from_mins(5) <= jiff::Timestamp::now() + delay
+    ) && request.created_at + SignedDuration::minutes(5)
+        <= time::OffsetDateTime::now_utc() + delay
     {
         return None;
     }

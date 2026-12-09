@@ -1,10 +1,10 @@
 use async_trait::async_trait;
-use jiff::SignedDuration;
 use pasion_data::{
     Clock,
     personal::{PersonalAccessToken, session::PersonalSession},
 };
 use rand_core::RngCore;
+use time::Duration as SignedDuration;
 use ulid::Ulid;
 
 use crate::repository_impl;

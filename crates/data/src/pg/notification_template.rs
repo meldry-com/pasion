@@ -3,12 +3,12 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
 use pasion_data::{
     Clock, new_id,
     notification::{NotificationChannel, NotificationTemplateVersion},
 };
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{
@@ -40,10 +40,10 @@ struct TemplateVersionRow {
     locale: String,
     subject_template: Option<String>,
     body_template: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    published_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    published_at: Option<OffsetDateTime>,
 }
 
 fn channel_from_str(s: &str) -> NotificationChannel {
@@ -82,9 +82,9 @@ struct NewTemplateVersion {
     locale: String,
     subject_template: Option<String>,
     body_template: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    published_at: Option<jiff_diesel::Timestamp>,
+
+    created_at: OffsetDateTime,
+    published_at: Option<time::OffsetDateTime>,
 }
 
 #[async_trait]
@@ -287,7 +287,7 @@ mod tests {
             notification_template_versions::table
                 .filter(notification_template_versions::id.eq(Uuid::from(english.id))),
         )
-        .set(notification_template_versions::published_at.eq(None::<jiff_diesel::Timestamp>))
+        .set(notification_template_versions::published_at.eq(None::<time::OffsetDateTime>))
         .execute(&mut *conn)
         .await
         .unwrap();

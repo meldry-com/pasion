@@ -28,8 +28,8 @@ struct NewUserTerms {
     id: Uuid,
     user_id: Uuid,
     terms_url: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: jiff::Timestamp,
+
+    created_at: time::OffsetDateTime,
 }
 
 #[async_trait]

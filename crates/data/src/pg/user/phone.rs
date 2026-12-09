@@ -1,13 +1,12 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{
     Clock, User, UserPhone, UserPhoneAuthentication, UserPhoneAuthenticationCode, UserRegistration,
     new_id, user::UserPhoneRepository,
 };
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -36,8 +35,8 @@ struct UserPhoneRow {
     id: Uuid,
     user_id: Uuid,
     phone: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 impl From<UserPhoneRow> for UserPhone {
@@ -58,8 +57,8 @@ struct NewUserPhone {
     id: Uuid,
     user_id: Uuid,
     phone: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 /// Row type for loading user phone authentications from the database
@@ -69,10 +68,10 @@ struct UserPhoneAuthenticationRow {
     id: Uuid,
     user_registration_id: Option<Uuid>,
     phone: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    completed_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    completed_at: Option<OffsetDateTime>,
 }
 
 impl From<UserPhoneAuthenticationRow> for UserPhoneAuthentication {
@@ -94,8 +93,8 @@ struct NewUserPhoneAuthentication {
     id: Uuid,
     user_registration_id: Option<Uuid>,
     phone: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 /// Row type for loading user phone authentication codes from the database
@@ -105,10 +104,10 @@ struct UserPhoneAuthenticationCodeRow {
     id: Uuid,
     user_phone_authentication_id: Uuid,
     code: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    expires_at: Timestamp,
+
+    created_at: OffsetDateTime,
+
+    expires_at: OffsetDateTime,
 }
 
 impl From<UserPhoneAuthenticationCodeRow> for UserPhoneAuthenticationCode {
@@ -130,10 +129,10 @@ struct NewUserPhoneAuthenticationCode {
     id: Uuid,
     user_phone_authentication_id: Uuid,
     code: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    expires_at: Timestamp,
+
+    created_at: OffsetDateTime,
+
+    expires_at: OffsetDateTime,
 }
 
 #[async_trait]
@@ -323,7 +322,7 @@ impl UserPhoneRepository for PgUserPhoneRepository<'_> {
         &mut self,
         rng: &mut (dyn RngCore + Send),
         clock: &dyn Clock,
-        duration: jiff::SignedDuration,
+        duration: time::Duration,
         user_phone_authentication: &UserPhoneAuthentication,
         code: String,
     ) -> Result<UserPhoneAuthenticationCode, Self::Error> {
@@ -441,7 +440,7 @@ impl UserPhoneRepository for PgUserPhoneRepository<'_> {
                 .find(Uuid::from(user_phone_authentication.id))
                 .filter(user_phone_authentications::completed_at.is_null()),
         )
-        .set(user_phone_authentications::completed_at.eq(Some(completed_at).to_diesel()))
+        .set(user_phone_authentications::completed_at.eq(Some(completed_at)))
         .execute(self.conn)
         .await?;
 

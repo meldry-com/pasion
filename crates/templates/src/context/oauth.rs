@@ -18,7 +18,7 @@ pub struct FormPostContext<T> {
 
 impl<T: TemplateContext> TemplateContext for FormPostContext<T> {
     fn sample<R: Rng>(
-        now: jiff::Timestamp,
+        now: time::OffsetDateTime,
         rng: &mut R,
         locales: &[DataLocale],
     ) -> BTreeMap<SampleIdentifier, Self> {

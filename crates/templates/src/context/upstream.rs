@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 
-use jiff::Timestamp;
 use oauth2_types::scope::{OPENID, Scope};
 use pasion_data::{
     PostAuthAction, UpstreamOAuthLink, UpstreamOAuthProvider, UpstreamOAuthProviderClaimsImports,
@@ -12,6 +11,7 @@ use pasion_data::{
 use pasion_iana::jose::JsonWebSignatureAlg;
 use rand_core::RngCore as Rng;
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use ulid::Ulid;
 
 use super::wrappers::{SampleIdentifier, TemplateContext, sample_list};
@@ -35,7 +35,7 @@ impl UpstreamExistingLinkContext {
 
 impl TemplateContext for UpstreamExistingLinkContext {
     fn sample<R: Rng>(
-        now: Timestamp,
+        now: OffsetDateTime,
         rng: &mut R,
         _locales: &[pasion_i18n::DataLocale],
     ) -> BTreeMap<SampleIdentifier, Self> {
@@ -72,7 +72,7 @@ impl UpstreamSuggestLink {
 
 impl TemplateContext for UpstreamSuggestLink {
     fn sample<R: Rng>(
-        now: Timestamp,
+        now: OffsetDateTime,
         rng: &mut R,
         _locales: &[pasion_i18n::DataLocale],
     ) -> BTreeMap<SampleIdentifier, Self> {
@@ -195,7 +195,7 @@ impl UpstreamRegister {
 
 impl TemplateContext for UpstreamRegister {
     fn sample<R: Rng>(
-        now: Timestamp,
+        now: OffsetDateTime,
         _rng: &mut R,
         _locales: &[pasion_i18n::DataLocale],
     ) -> BTreeMap<SampleIdentifier, Self> {

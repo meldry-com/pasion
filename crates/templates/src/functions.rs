@@ -11,13 +11,13 @@ use std::{
     sync::{Arc, atomic::AtomicUsize},
 };
 
-use jiff::Timestamp;
 use minijinja::{
     Error, ErrorKind, State, Value,
     value::{Kwargs, Object, ViaDeserialize, from_args},
 };
 use pasion_data::UrlBuilder;
 use pasion_i18n::{DataLocale, Translator};
+use time::OffsetDateTime;
 use url::Url;
 
 /// Populate the given minijinja [`Environment`](minijinja::Environment) with
@@ -337,7 +337,11 @@ impl Object for TranslateHandle {
         match method {
             "relative_date" => {
                 let (raw_date,): (String,) = from_args(args)?;
-                let parsed_date: Timestamp = raw_date.parse().map_err(|e| {
+                let parsed_date: OffsetDateTime = OffsetDateTime::parse(
+                    &raw_date,
+                    &time::format_description::well_known::Rfc3339,
+                )
+                .map_err(|e| {
                     Error::new(
                         ErrorKind::InvalidOperation,
                         "Invalid date while calling function `relative_date`",
@@ -352,9 +356,9 @@ impl Object for TranslateHandle {
                 // day-granularity and test snapshots render their own
                 // fixtures outside the template layer.
                 #[allow(clippy::disallowed_methods)]
-                let now = Timestamp::now();
+                let now = OffsetDateTime::now_utc();
 
-                let day_diff = parsed_date.duration_since(now).as_hours() / 24;
+                let day_diff = (parsed_date - now).whole_days();
 
                 let formatted = self
                     .translator
@@ -371,7 +375,11 @@ impl Object for TranslateHandle {
 
             "short_time" => {
                 let (raw_date,): (String,) = from_args(args)?;
-                let parsed_date: Timestamp = raw_date.parse().map_err(|e| {
+                let parsed_date: OffsetDateTime = OffsetDateTime::parse(
+                    &raw_date,
+                    &time::format_description::well_known::Rfc3339,
+                )
+                .map_err(|e| {
                     Error::new(
                         ErrorKind::InvalidOperation,
                         "Invalid date while calling function `time`",
@@ -385,12 +393,12 @@ impl Object for TranslateHandle {
                 // displaying UTC is unambiguous; localising by timezone
                 // would require storing the user's preferred TZ and is not
                 // yet modelled.
-                let parsed_date = parsed_date.to_zoned(jiff::tz::TimeZone::UTC);
+                let parsed_date = parsed_date.to_offset(time::UtcOffset::UTC);
                 let time_of_day = pasion_i18n::icu_datetime::input::Time::try_new(
-                    u8::try_from(parsed_date.hour()).unwrap_or_default(),
-                    u8::try_from(parsed_date.minute()).unwrap_or_default(),
-                    u8::try_from(parsed_date.second()).unwrap_or_default(),
-                    parsed_date.subsec_nanosecond().unsigned_abs(),
+                    parsed_date.hour(),
+                    parsed_date.minute(),
+                    parsed_date.second(),
+                    parsed_date.nanosecond(),
                 )
                 .map_err(|_| Error::new(ErrorKind::InvalidOperation, "Failed to convert time"))?;
 

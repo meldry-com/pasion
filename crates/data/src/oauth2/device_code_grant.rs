@@ -1,8 +1,8 @@
 use std::net::IpAddr;
 
-use jiff::Timestamp;
 use oauth2_types::scope::Scope;
 use serde::Serialize;
+use time::OffsetDateTime;
 use ulid::Ulid;
 
 use crate::{BrowserSession, InvalidTransitionError, Session};
@@ -20,7 +20,7 @@ pub enum DeviceCodeGrantState {
         browser_session_id: Ulid,
 
         /// The time at which this device code grant was fulfilled.
-        fulfilled_at: Timestamp,
+        fulfilled_at: OffsetDateTime,
     },
 
     /// The device code grant has been rejected by a user.
@@ -29,7 +29,7 @@ pub enum DeviceCodeGrantState {
         browser_session_id: Ulid,
 
         /// The time at which this device code grant was rejected.
-        rejected_at: Timestamp,
+        rejected_at: OffsetDateTime,
     },
 
     /// The device code grant was exchanged for an access token.
@@ -39,10 +39,10 @@ pub enum DeviceCodeGrantState {
         browser_session_id: Ulid,
 
         /// The time at which the device code grant was fulfilled.
-        fulfilled_at: Timestamp,
+        fulfilled_at: OffsetDateTime,
 
         /// The time at which this device code grant was exchanged.
-        exchanged_at: Timestamp,
+        exchanged_at: OffsetDateTime,
 
         /// The OAuth 2.0 session ID which was created by this device code
         /// grant.
@@ -62,7 +62,7 @@ impl DeviceCodeGrantState {
     pub fn fulfill(
         self,
         browser_session: &BrowserSession,
-        fulfilled_at: Timestamp,
+        fulfilled_at: OffsetDateTime,
     ) -> Result<Self, InvalidTransitionError> {
         match self {
             DeviceCodeGrantState::Pending => Ok(DeviceCodeGrantState::Fulfilled {
@@ -84,7 +84,7 @@ impl DeviceCodeGrantState {
     pub fn reject(
         self,
         browser_session: &BrowserSession,
-        rejected_at: Timestamp,
+        rejected_at: OffsetDateTime,
     ) -> Result<Self, InvalidTransitionError> {
         match self {
             DeviceCodeGrantState::Pending => Ok(DeviceCodeGrantState::Rejected {
@@ -106,7 +106,7 @@ impl DeviceCodeGrantState {
     pub fn exchange(
         self,
         session: &Session,
-        exchanged_at: Timestamp,
+        exchanged_at: OffsetDateTime,
     ) -> Result<Self, InvalidTransitionError> {
         match self {
             DeviceCodeGrantState::Fulfilled {
@@ -177,10 +177,12 @@ pub struct DeviceCodeGrant {
     pub device_code: String,
 
     /// The time at which this device code grant was created.
-    pub created_at: Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 
     /// The time at which this device code grant will expire.
-    pub expires_at: Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires_at: OffsetDateTime,
 
     /// The IP address of the client which requested this device code grant.
     pub ip_address: Option<IpAddr>,
@@ -209,7 +211,7 @@ impl DeviceCodeGrant {
     pub fn fulfill(
         self,
         browser_session: &BrowserSession,
-        fulfilled_at: Timestamp,
+        fulfilled_at: OffsetDateTime,
     ) -> Result<Self, InvalidTransitionError> {
         Ok(Self {
             state: self.state.fulfill(browser_session, fulfilled_at)?,
@@ -227,7 +229,7 @@ impl DeviceCodeGrant {
     pub fn reject(
         self,
         browser_session: &BrowserSession,
-        rejected_at: Timestamp,
+        rejected_at: OffsetDateTime,
     ) -> Result<Self, InvalidTransitionError> {
         Ok(Self {
             state: self.state.reject(browser_session, rejected_at)?,
@@ -246,7 +248,7 @@ impl DeviceCodeGrant {
     pub fn exchange(
         self,
         session: &Session,
-        exchanged_at: Timestamp,
+        exchanged_at: OffsetDateTime,
     ) -> Result<Self, InvalidTransitionError> {
         Ok(Self {
             state: self.state.exchange(session, exchanged_at)?,

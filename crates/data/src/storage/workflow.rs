@@ -1,11 +1,11 @@
 use async_trait::async_trait;
-use jiff::Timestamp;
 use pasion_data::{
     Clock, WorkflowActor, WorkflowAssignee, WorkflowEvent, WorkflowEventKind, WorkflowInstance,
     WorkflowInstanceStatus, WorkflowStep, WorkflowStepStatus, WorkflowSubject,
 };
 use rand_core::RngCore;
 use serde_json::Value;
+use time::OffsetDateTime;
 use ulid::Ulid;
 
 use crate::repository_impl;
@@ -18,7 +18,7 @@ pub struct NewWorkflowInstance {
     trigger: WorkflowActor,
     input: Value,
     correlation_key: Option<String>,
-    expires_at: Option<Timestamp>,
+    expires_at: Option<OffsetDateTime>,
 }
 
 impl NewWorkflowInstance {
@@ -49,7 +49,7 @@ impl NewWorkflowInstance {
 
     /// Set an automatic expiration time for the workflow.
     #[must_use]
-    pub fn expires_at(mut self, expires_at: Timestamp) -> Self {
+    pub fn expires_at(mut self, expires_at: OffsetDateTime) -> Self {
         self.expires_at = Some(expires_at);
         self
     }
@@ -86,7 +86,7 @@ impl NewWorkflowInstance {
 
     /// The automatic expiration time, if any.
     #[must_use]
-    pub fn expiration(&self) -> Option<Timestamp> {
+    pub fn expiration(&self) -> Option<OffsetDateTime> {
         self.expires_at
     }
 }

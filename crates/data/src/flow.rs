@@ -62,9 +62,11 @@ pub struct FlowDefinition {
     /// looks for templates under this key instead of the default.
     pub template_override: Option<String>,
     /// Timestamp when this definition was created.
-    pub created_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: time::OffsetDateTime,
     /// Timestamp when this definition was last modified.
-    pub updated_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: time::OffsetDateTime,
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +215,8 @@ pub struct FlowStageBinding {
     /// evaluates this to decide whether the stage should run.
     pub policy_expression: Option<Value>,
     /// Timestamp when this binding was created.
-    pub created_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: time::OffsetDateTime,
 }
 
 // ---------------------------------------------------------------------------
@@ -242,13 +245,17 @@ pub struct FlowSession {
     /// User agent string of the user's browser/client.
     pub user_agent: Option<String>,
     /// Timestamp when this session was created.
-    pub created_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: time::OffsetDateTime,
     /// Timestamp when this session was last updated.
-    pub updated_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: time::OffsetDateTime,
     /// Timestamp when this session expires.
-    pub expires_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires_at: time::OffsetDateTime,
     /// Timestamp when the session reached a terminal status, if any.
-    pub completed_at: Option<jiff::Timestamp>,
+    #[serde(with = "time::serde::rfc3339::option", default)]
+    pub completed_at: Option<time::OffsetDateTime>,
 }
 
 /// Flow session lifecycle status.

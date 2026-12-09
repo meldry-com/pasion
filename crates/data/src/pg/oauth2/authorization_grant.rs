@@ -1,8 +1,6 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use oauth2_types::{requests::ResponseMode, scope::Scope};
 use pasion_data::{
     AuthorizationCode, AuthorizationGrant, AuthorizationGrantStage, Client, Clock, Pkce, Session,
@@ -10,6 +8,7 @@ use pasion_data::{
 };
 use pasion_iana::oauth::PkceCodeChallengeMethod;
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use url::Url;
 use uuid::Uuid;
@@ -35,14 +34,14 @@ impl<'c> PgOAuth2AuthorizationGrantRepository<'c> {
 #[diesel(table_name = oauth2_authorization_grants)]
 struct GrantLookup {
     id: Uuid,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    cancelled_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    fulfilled_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    exchanged_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    cancelled_at: Option<OffsetDateTime>,
+
+    fulfilled_at: Option<OffsetDateTime>,
+
+    exchanged_at: Option<OffsetDateTime>,
     scope: String,
     state: Option<String>,
     nonce: Option<String>,
@@ -188,8 +187,8 @@ struct NewAuthorizationGrant {
     authorization_code: Option<String>,
     login_hint: Option<String>,
     locale: Option<String>,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 #[async_trait]
@@ -335,7 +334,7 @@ impl OAuth2AuthorizationGrantRepository for PgOAuth2AuthorizationGrantRepository
         let rows_affected =
             diesel::update(oauth2_authorization_grants::table.find(Uuid::from(grant.id)))
                 .set((
-                    oauth2_authorization_grants::fulfilled_at.eq(Some(fulfilled_at).to_diesel()),
+                    oauth2_authorization_grants::fulfilled_at.eq(Some(fulfilled_at)),
                     oauth2_authorization_grants::oauth2_session_id.eq(Some(Uuid::from(session.id))),
                 ))
                 .execute(self.conn)
@@ -368,7 +367,7 @@ impl OAuth2AuthorizationGrantRepository for PgOAuth2AuthorizationGrantRepository
         let exchanged_at = clock.now();
         let rows_affected =
             diesel::update(oauth2_authorization_grants::table.find(Uuid::from(grant.id)))
-                .set(oauth2_authorization_grants::exchanged_at.eq(Some(exchanged_at).to_diesel()))
+                .set(oauth2_authorization_grants::exchanged_at.eq(Some(exchanged_at)))
                 .execute(self.conn)
                 .await?;
 

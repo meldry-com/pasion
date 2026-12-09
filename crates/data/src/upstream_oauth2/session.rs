@@ -1,5 +1,5 @@
-use jiff::Timestamp;
 use serde::Serialize;
+use time::OffsetDateTime;
 use ulid::Ulid;
 
 use super::UpstreamOAuthLink;
@@ -14,7 +14,7 @@ pub enum UpstreamOAuthAuthorizationSessionState {
     #[default]
     Pending,
     Completed {
-        completed_at: Timestamp,
+        completed_at: OffsetDateTime,
         link_id: Ulid,
         id_token: Option<String>,
         id_token_claims: Option<serde_json::Value>,
@@ -22,8 +22,8 @@ pub enum UpstreamOAuthAuthorizationSessionState {
         userinfo: Option<serde_json::Value>,
     },
     Consumed {
-        completed_at: Timestamp,
-        consumed_at: Timestamp,
+        completed_at: OffsetDateTime,
+        consumed_at: OffsetDateTime,
         link_id: Ulid,
         id_token: Option<String>,
         id_token_claims: Option<serde_json::Value>,
@@ -32,9 +32,9 @@ pub enum UpstreamOAuthAuthorizationSessionState {
     },
     /// Pasion-original: the link has been removed after completion/consumption.
     Unlinked {
-        completed_at: Timestamp,
-        consumed_at: Option<Timestamp>,
-        unlinked_at: Timestamp,
+        completed_at: OffsetDateTime,
+        consumed_at: Option<OffsetDateTime>,
+        unlinked_at: OffsetDateTime,
         id_token: Option<String>,
         id_token_claims: Option<serde_json::Value>,
     },
@@ -51,7 +51,7 @@ impl UpstreamOAuthAuthorizationSessionState {
     /// [`Pending`]: UpstreamOAuthAuthorizationSessionState::Pending
     pub fn complete(
         self,
-        completed_at: Timestamp,
+        completed_at: OffsetDateTime,
         link: &UpstreamOAuthLink,
         id_token: Option<String>,
         id_token_claims: Option<serde_json::Value>,
@@ -81,7 +81,7 @@ impl UpstreamOAuthAuthorizationSessionState {
     /// is not [`Completed`].
     ///
     /// [`Completed`]: UpstreamOAuthAuthorizationSessionState::Completed
-    pub fn consume(self, consumed_at: Timestamp) -> Result<Self, InvalidTransitionError> {
+    pub fn consume(self, consumed_at: OffsetDateTime) -> Result<Self, InvalidTransitionError> {
         match self {
             Self::Completed {
                 completed_at,
@@ -127,7 +127,7 @@ impl UpstreamOAuthAuthorizationSessionState {
     ///
     /// [`Pending`]: UpstreamOAuthAuthorizationSessionState::Pending
     #[must_use]
-    pub fn completed_at(&self) -> Option<Timestamp> {
+    pub fn completed_at(&self) -> Option<OffsetDateTime> {
         match self {
             Self::Pending => None,
             Self::Completed { completed_at, .. }
@@ -214,7 +214,7 @@ impl UpstreamOAuthAuthorizationSessionState {
     ///
     /// [`Consumed`]: UpstreamOAuthAuthorizationSessionState::Consumed
     #[must_use]
-    pub fn consumed_at(&self) -> Option<Timestamp> {
+    pub fn consumed_at(&self) -> Option<OffsetDateTime> {
         match self {
             Self::Pending | Self::Completed { .. } => None,
             Self::Consumed { consumed_at, .. } => Some(*consumed_at),
@@ -230,7 +230,7 @@ impl UpstreamOAuthAuthorizationSessionState {
     ///
     /// [`Unlinked`]: UpstreamOAuthAuthorizationSessionState::Unlinked
     #[must_use]
-    pub fn unlinked_at(&self) -> Option<Timestamp> {
+    pub fn unlinked_at(&self) -> Option<OffsetDateTime> {
         match self {
             Self::Pending | Self::Completed { .. } | Self::Consumed { .. } => None,
             Self::Unlinked { unlinked_at, .. } => Some(*unlinked_at),
@@ -283,7 +283,8 @@ pub struct UpstreamOAuthAuthorizationSession {
     pub code_challenge_verifier: Option<String>,
     /// Pasion-original: nonce is Optional (for non-OIDC providers)
     pub nonce: Option<String>,
-    pub created_at: Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 }
 
 impl std::ops::Deref for UpstreamOAuthAuthorizationSession {
@@ -306,7 +307,7 @@ impl UpstreamOAuthAuthorizationSession {
     /// [`Pending`]: UpstreamOAuthAuthorizationSessionState::Pending
     pub fn complete(
         mut self,
-        completed_at: Timestamp,
+        completed_at: OffsetDateTime,
         link: &UpstreamOAuthLink,
         id_token: Option<String>,
         id_token_claims: Option<serde_json::Value>,
@@ -333,7 +334,7 @@ impl UpstreamOAuthAuthorizationSession {
     /// is not [`Completed`].
     ///
     /// [`Completed`]: UpstreamOAuthAuthorizationSessionState::Completed
-    pub fn consume(mut self, consumed_at: Timestamp) -> Result<Self, InvalidTransitionError> {
+    pub fn consume(mut self, consumed_at: OffsetDateTime) -> Result<Self, InvalidTransitionError> {
         self.state = self.state.consume(consumed_at)?;
         Ok(self)
     }

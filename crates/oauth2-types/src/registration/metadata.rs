@@ -1,12 +1,12 @@
 //! The [`ClientMetadata`] struct and its accessor methods.
 
-use jiff::SignedDuration;
 use pasion_iana::{
     jose::{JsonWebEncryptionAlg, JsonWebEncryptionEnc, JsonWebSignatureAlg},
     oauth::{OAuthAuthorizationEndpointResponseType, OAuthClientAuthenticationMethod},
 };
 use pasion_jose::jwk::PublicJsonWebKeySet;
 use serde::{Deserialize, Serialize};
+use time::Duration as SignedDuration;
 use url::Url;
 
 use super::{

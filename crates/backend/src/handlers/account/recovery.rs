@@ -129,7 +129,7 @@ pub async fn post_recovery_start(
         let (flow_def, bindings) = default_recovery_flow(&mut *rng);
         let plan = FlowExecutor::plan(flow_def, bindings);
 
-        let now = jiff::Timestamp::now();
+        let now = time::OffsetDateTime::now_utc();
         let flow_sid = new_id(now, &mut *rng);
 
         let flow_session = FlowSession {
@@ -142,7 +142,7 @@ pub async fn post_recovery_start(
             user_agent: None,
             created_at: now,
             updated_at: now,
-            expires_at: now + jiff::SignedDuration::from_hours(1),
+            expires_at: now + time::Duration::hours(1),
             completed_at: None,
         };
 

@@ -19,7 +19,7 @@ pub struct ClientRegistrationResponse {
     /// Time at which the Client Identifier was issued.
     #[serde(default)]
     #[serde_as(as = "Option<TimestampSeconds<i64>>")]
-    pub client_id_issued_at: Option<jiff::Timestamp>,
+    pub client_id_issued_at: Option<time::OffsetDateTime>,
 
     /// Time at which the `client_secret` will expire or 0 if it will not
     /// expire.
@@ -27,5 +27,5 @@ pub struct ClientRegistrationResponse {
     /// Required if `client_secret` is issued.
     #[serde(default)]
     #[serde_as(as = "Option<TimestampSeconds<i64>>")]
-    pub client_secret_expires_at: Option<jiff::Timestamp>,
+    pub client_secret_expires_at: Option<time::OffsetDateTime>,
 }

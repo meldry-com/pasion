@@ -1,11 +1,11 @@
 //! Repository to interact with jobs in the job queue
 
 use async_trait::async_trait;
-use jiff::{SignedDuration, Timestamp};
 use opentelemetry::trace::TraceContextExt;
 use pasion_data::Clock;
 use rand_core::RngCore;
 use serde::{Deserialize, Serialize};
+use time::{Duration as SignedDuration, OffsetDateTime};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use ulid::Ulid;
 
@@ -41,9 +41,9 @@ pub struct AbandonedJob {
     /// The worker that last started the job.
     pub started_by: Ulid,
     /// When the job started running.
-    pub started_at: Timestamp,
+    pub started_at: OffsetDateTime,
     /// When the worker was marked as shut down.
-    pub worker_shutdown_at: Timestamp,
+    pub worker_shutdown_at: OffsetDateTime,
 }
 
 /// Metadata stored alongside the job
@@ -142,7 +142,7 @@ pub trait QueueJobRepository: Send + Sync {
         queue_name: &str,
         payload: serde_json::Value,
         metadata: serde_json::Value,
-        scheduled_at: Timestamp,
+        scheduled_at: OffsetDateTime,
         schedule_name: Option<&str>,
     ) -> Result<(), Self::Error>;
 
@@ -281,7 +281,7 @@ repository_impl!(QueueJobRepository:
         queue_name: &str,
         payload: serde_json::Value,
         metadata: serde_json::Value,
-        scheduled_at: Timestamp,
+        scheduled_at: OffsetDateTime,
         schedule_name: Option<&str>,
     ) -> Result<(), Self::Error>;
 
@@ -365,7 +365,7 @@ pub trait QueueJobRepositoryExt: QueueJobRepository {
         rng: &mut (dyn RngCore + Send),
         clock: &dyn Clock,
         job: J,
-        scheduled_at: Timestamp,
+        scheduled_at: OffsetDateTime,
     ) -> Result<(), Self::Error>;
 }
 
@@ -413,7 +413,7 @@ where
         rng: &mut (dyn RngCore + Send),
         clock: &dyn Clock,
         job: J,
-        scheduled_at: Timestamp,
+        scheduled_at: OffsetDateTime,
     ) -> Result<(), Self::Error> {
         // Grab the span context from the current span
         let span = tracing::Span::current();

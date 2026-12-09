@@ -175,7 +175,7 @@ pub fn verify_id_token<'a>(
     id_token: &'a str,
     verification_data: JwtVerificationData<'_>,
     auth_id_token: Option<&IdToken<'_>>,
-    now: jiff::Timestamp,
+    now: time::OffsetDateTime,
 ) -> Result<IdToken<'a>, IdTokenError> {
     let id_token = verify_signed_jwt(id_token, verification_data)?;
 

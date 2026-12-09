@@ -427,7 +427,7 @@ pub async fn access_token_with_authorization_code(
     code: String,
     validation_data: AuthorizationValidationData,
     id_token_verification_data: Option<JwtVerificationData<'_>>,
-    now: jiff::Timestamp,
+    now: time::OffsetDateTime,
     rng: &mut impl Rng,
 ) -> Result<(AccessTokenResponse, Option<IdToken<'static>>), TokenAuthorizationCodeError> {
     tracing::debug!("Exchanging authorization code for access token...");

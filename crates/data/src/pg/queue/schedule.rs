@@ -27,7 +27,7 @@ impl From<ScheduleLookup> for ScheduleStatus {
     fn from(value: ScheduleLookup) -> Self {
         ScheduleStatus {
             schedule_name: value.schedule_name,
-            last_scheduled_at: value.last_scheduled_at.map(jiff_diesel::Timestamp::to_jiff),
+            last_scheduled_at: value.last_scheduled_at,
             last_scheduled_job_completed: value.last_scheduled_job_completed,
         }
     }

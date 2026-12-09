@@ -9,9 +9,11 @@ pub struct UpstreamOAuthLink {
     pub subject: String,
     /// Pasion-original: human-readable account name from upstream
     pub human_account_name: Option<String>,
-    pub created_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: time::OffsetDateTime,
     /// Pasion-original: tracks when the link was last updated
-    pub updated_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: time::OffsetDateTime,
 }
 
 /// Pasion-original: a patch object for updating upstream OAuth link fields.

@@ -4,8 +4,6 @@ use diesel::{
     sql_types::{BigInt, Timestamptz},
 };
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{
     Clock, NotificationChannel, NotificationDelivery, NotificationDeliveryFailure,
     NotificationDeliveryStatus, NotificationEventKind, NotificationEventLog,
@@ -17,6 +15,7 @@ use pasion_data::{
 };
 use rand_core::RngCore;
 use serde::de::DeserializeOwned;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -54,16 +53,16 @@ struct NotificationRequestRow {
     status: String,
     dedupe_key: Option<String>,
     correlation_key: Option<String>,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    scheduled_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    started_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    completed_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    cancelled_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    scheduled_at: OffsetDateTime,
+
+    started_at: Option<OffsetDateTime>,
+
+    completed_at: Option<OffsetDateTime>,
+
+    cancelled_at: Option<OffsetDateTime>,
 }
 
 impl TryFrom<NotificationRequestRow> for NotificationRequest {
@@ -102,18 +101,18 @@ struct NotificationDeliveryRow {
     attempt_count: i32,
     status: String,
     last_failure: Option<serde_json::Value>,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    reserved_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    sent_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    delivered_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    failed_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    next_retry_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    reserved_at: Option<OffsetDateTime>,
+
+    sent_at: Option<OffsetDateTime>,
+
+    delivered_at: Option<OffsetDateTime>,
+
+    failed_at: Option<OffsetDateTime>,
+
+    next_retry_at: Option<OffsetDateTime>,
 }
 
 impl TryFrom<NotificationDeliveryRow> for NotificationDelivery {
@@ -167,8 +166,8 @@ struct NotificationEventLogRow {
     actor: serde_json::Value,
     summary: Option<String>,
     metadata: serde_json::Value,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    occurred_at: Timestamp,
+
+    occurred_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Queryable, Selectable)]
@@ -178,8 +177,8 @@ struct NotificationPreferenceRow {
     user_id: Uuid,
     channel: String,
     enabled: bool,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    updated_at: Timestamp,
+
+    updated_at: OffsetDateTime,
 }
 
 impl TryFrom<NotificationPreferenceRow> for NotificationPreference {
@@ -228,11 +227,11 @@ struct NewNotificationRequestRow {
     status: String,
     dedupe_key: Option<String>,
     correlation_key: Option<String>,
-    created_at: jiff_diesel::Timestamp,
-    scheduled_at: jiff_diesel::Timestamp,
-    started_at: Option<jiff_diesel::Timestamp>,
-    completed_at: Option<jiff_diesel::Timestamp>,
-    cancelled_at: Option<jiff_diesel::Timestamp>,
+    created_at: time::OffsetDateTime,
+    scheduled_at: time::OffsetDateTime,
+    started_at: Option<time::OffsetDateTime>,
+    completed_at: Option<time::OffsetDateTime>,
+    cancelled_at: Option<time::OffsetDateTime>,
 }
 
 #[derive(Insertable)]
@@ -247,12 +246,12 @@ struct NewNotificationDeliveryRow {
     attempt_count: i32,
     status: String,
     last_failure: Option<serde_json::Value>,
-    created_at: jiff_diesel::Timestamp,
-    reserved_at: Option<jiff_diesel::Timestamp>,
-    sent_at: Option<jiff_diesel::Timestamp>,
-    delivered_at: Option<jiff_diesel::Timestamp>,
-    failed_at: Option<jiff_diesel::Timestamp>,
-    next_retry_at: Option<jiff_diesel::Timestamp>,
+    created_at: time::OffsetDateTime,
+    reserved_at: Option<time::OffsetDateTime>,
+    sent_at: Option<time::OffsetDateTime>,
+    delivered_at: Option<time::OffsetDateTime>,
+    failed_at: Option<time::OffsetDateTime>,
+    next_retry_at: Option<time::OffsetDateTime>,
 }
 
 #[derive(Insertable)]
@@ -265,7 +264,7 @@ struct NewNotificationEventLogRow {
     actor: serde_json::Value,
     summary: Option<String>,
     metadata: serde_json::Value,
-    occurred_at: jiff_diesel::Timestamp,
+    occurred_at: time::OffsetDateTime,
 }
 
 #[derive(Insertable)]
@@ -275,7 +274,7 @@ struct NewNotificationPreferenceRow {
     user_id: Uuid,
     channel: String,
     enabled: bool,
-    updated_at: jiff_diesel::Timestamp,
+    updated_at: time::OffsetDateTime,
 }
 
 impl TryFrom<ReservedDeliveryRow> for NotificationDelivery {
@@ -292,12 +291,12 @@ impl TryFrom<ReservedDeliveryRow> for NotificationDelivery {
             attempt_count: value.attempt_count,
             status: value.status,
             last_failure: value.last_failure,
-            created_at: value.created_at.to_jiff(),
-            reserved_at: value.reserved_at.map(jiff_diesel::Timestamp::to_jiff),
-            sent_at: value.sent_at.map(jiff_diesel::Timestamp::to_jiff),
-            delivered_at: value.delivered_at.map(jiff_diesel::Timestamp::to_jiff),
-            failed_at: value.failed_at.map(jiff_diesel::Timestamp::to_jiff),
-            next_retry_at: value.next_retry_at.map(jiff_diesel::Timestamp::to_jiff),
+            created_at: value.created_at,
+            reserved_at: value.reserved_at,
+            sent_at: value.sent_at,
+            delivered_at: value.delivered_at,
+            failed_at: value.failed_at,
+            next_retry_at: value.next_retry_at,
         }
         .try_into()
     }
@@ -362,8 +361,8 @@ impl NotificationRepository for PgNotificationRepository<'_> {
             status: request_status_to_db(NotificationRequestStatus::Pending).to_owned(),
             dedupe_key: params.dedupe_key().map(ToOwned::to_owned),
             correlation_key: params.correlation_key().map(ToOwned::to_owned),
-            created_at: created_at.to_diesel(),
-            scheduled_at: scheduled_at.to_diesel(),
+            created_at: created_at,
+            scheduled_at: scheduled_at,
             started_at: None,
             completed_at: None,
             cancelled_at: None,
@@ -436,9 +435,9 @@ impl NotificationRepository for PgNotificationRepository<'_> {
         )
         .set((
             notification_requests::status.eq(request_status_to_db(notification_request.status)),
-            notification_requests::started_at.eq(notification_request.started_at.to_diesel()),
-            notification_requests::completed_at.eq(notification_request.completed_at.to_diesel()),
-            notification_requests::cancelled_at.eq(notification_request.cancelled_at.to_diesel()),
+            notification_requests::started_at.eq(notification_request.started_at),
+            notification_requests::completed_at.eq(notification_request.completed_at),
+            notification_requests::cancelled_at.eq(notification_request.cancelled_at),
         ))
         .execute(self.conn)
         .await?;
@@ -554,7 +553,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
             attempt_count: 0,
             status: delivery_status_to_db(NotificationDeliveryStatus::Pending).to_owned(),
             last_failure: None,
-            created_at: created_at.to_diesel(),
+            created_at: created_at,
             reserved_at: None,
             sent_at: None,
             delivered_at: None,
@@ -627,7 +626,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
             UPDATE notification_requests SET status = 'failed'
             WHERE id IN (SELECT notification_request_id FROM marked)
               AND status = 'processing'
-        "#).bind::<Timestamptz, _>(now.to_diesel()).execute(self.conn).await?;
+        "#).bind::<Timestamptz, _>(now).execute(self.conn).await?;
 
         let rows: Vec<ReservedDeliveryRow> = diesel::sql_query(
             r"
@@ -669,7 +668,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
                     notification_deliveries.next_retry_at
             ",
         )
-        .bind::<Timestamptz, _>(now.to_diesel())
+        .bind::<Timestamptz, _>(now)
         .bind::<BigInt, _>(max_count)
         .get_results(self.conn)
         .await?;
@@ -746,7 +745,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
         mut notification_delivery: NotificationDelivery,
         failure: NotificationDeliveryFailure,
         provider_message_id: Option<String>,
-        next_retry_at: Option<Timestamp>,
+        next_retry_at: Option<OffsetDateTime>,
     ) -> Result<NotificationDelivery, Self::Error> {
         let now = clock.now();
         notification_delivery.status = NotificationDeliveryStatus::Failed;
@@ -815,7 +814,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
                 .map_err(DatabaseError::to_invalid_operation)?,
             summary: params.summary().map(ToOwned::to_owned),
             metadata: params.metadata().clone(),
-            occurred_at: occurred_at.to_diesel(),
+            occurred_at: occurred_at,
         };
 
         diesel::insert_into(notification_event_logs::table)
@@ -913,7 +912,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
                 user_id: Uuid::from(user.id),
                 channel: channel_to_db(channel).to_owned(),
                 enabled,
-                updated_at: updated_at.to_diesel(),
+                updated_at: updated_at,
             })
             .collect();
 
@@ -931,7 +930,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
                     user_id: row.user_id,
                     channel: row.channel,
                     enabled: row.enabled,
-                    updated_at: row.updated_at.to_jiff(),
+                    updated_at: row.updated_at,
                 }
                 .try_into()
             })
@@ -958,11 +957,11 @@ async fn persist_delivery(
             .map(serde_json::to_value)
             .transpose()
             .map_err(DatabaseError::to_invalid_operation)?),
-        notification_deliveries::reserved_at.eq(notification_delivery.reserved_at.to_diesel()),
-        notification_deliveries::sent_at.eq(notification_delivery.sent_at.to_diesel()),
-        notification_deliveries::delivered_at.eq(notification_delivery.delivered_at.to_diesel()),
-        notification_deliveries::failed_at.eq(notification_delivery.failed_at.to_diesel()),
-        notification_deliveries::next_retry_at.eq(notification_delivery.next_retry_at.to_diesel()),
+        notification_deliveries::reserved_at.eq(notification_delivery.reserved_at),
+        notification_deliveries::sent_at.eq(notification_delivery.sent_at),
+        notification_deliveries::delivered_at.eq(notification_delivery.delivered_at),
+        notification_deliveries::failed_at.eq(notification_delivery.failed_at),
+        notification_deliveries::next_retry_at.eq(notification_delivery.next_retry_at),
     ))
     .execute(conn)
     .await?;
@@ -1187,7 +1186,7 @@ mod lease_tests {
                 .is_empty()
         );
         repo.save().await.unwrap();
-        clock.advance(jiff::SignedDuration::from_mins(6));
+        clock.advance(time::Duration::minutes(6));
         let mut repo = factory.create().await.unwrap();
         assert!(
             repo.notification()
