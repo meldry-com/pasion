@@ -221,8 +221,12 @@ fn SuggestLinkView(
                                 .await
                                 {
                                     Ok(resp) if resp.status == "success" => {
-                                        let url = resp.redirect_url.unwrap_or_else(|| "/".to_owned());
-                                        nav.push(url);
+                                        match resp.redirect_url {
+                                            Some(url) => crate::utils::navigate_to_backend_url(&url),
+                                            None => {
+                                                nav.push("/");
+                                            }
+                                        }
                                     }
                                     Ok(resp) => {
                                         error.set(resp.error.or(Some("Failed to link account".to_owned())));
@@ -332,8 +336,12 @@ fn RegisterView(
                                 .await
                                 {
                                     Ok(resp) if resp.status == "success" => {
-                                        let url = resp.redirect_url.unwrap_or_else(|| "/".to_owned());
-                                        nav.push(url);
+                                        match resp.redirect_url {
+                                            Some(url) => crate::utils::navigate_to_backend_url(&url),
+                                            None => {
+                                                nav.push("/");
+                                            }
+                                        }
                                     }
                                     Ok(resp) => {
                                         if let Some(fe) = resp.field_errors {
