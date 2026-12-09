@@ -656,6 +656,11 @@ pub struct AccessTokenResponse {
     pub id_token: Option<String>,
 
     /// The type of the access token.
+    ///
+    /// RFC 6749 requires it, but some upstream providers (GitCode, Gitee)
+    /// leave it out of their Bearer token responses. A missing value is read
+    /// as `Bearer`; any value that is present is kept.
+    #[serde(default = "bearer_token_type")]
     pub token_type: OAuthAccessTokenType,
 
     /// The duration for which the access token is valid.
@@ -664,6 +669,10 @@ pub struct AccessTokenResponse {
 
     /// The scope of the access token.
     pub scope: Option<Scope>,
+}
+
+fn bearer_token_type() -> OAuthAccessTokenType {
+    OAuthAccessTokenType::Bearer
 }
 
 impl AccessTokenResponse {
@@ -863,6 +872,31 @@ mod tests {
 
     const FIXTURE_CODE: &str = "abcd";
     const FIXTURE_REDIRECT: &str = "https://example.com/redirect";
+
+    // -- Token response tests -----------------------------------------------
+
+    #[test]
+    fn token_response_without_token_type_is_bearer() {
+        // GitCode's token endpoint returns no `token_type`.
+        let response: AccessTokenResponse = serde_json::from_value(json!({
+            "access_token": "at",
+            "expires_in": 1296000,
+            "refresh_token": "rt",
+            "scope": "all_user",
+            "created_at": 1765317600,
+        }))
+        .expect("a token response without token_type");
+        assert_eq!(response.token_type, OAuthAccessTokenType::Bearer);
+        assert_eq!(response.access_token, "at");
+        assert_eq!(response.refresh_token.as_deref(), Some("rt"));
+
+        let response: AccessTokenResponse = serde_json::from_value(json!({
+            "access_token": "at",
+            "token_type": "DPoP",
+        }))
+        .expect("a token response with token_type");
+        assert_eq!(response.token_type, OAuthAccessTokenType::DPoP);
+    }
 
     // -- Grant round-trip tests ---------------------------------------------
 
