@@ -214,7 +214,7 @@ impl AuditRepository for PgAuditRepository<'_> {
             details: params.details().clone(),
             ip_address: ip_address.map(IpNetwork::from),
             user_agent: params.user_agent().map(ToOwned::to_owned),
-            created_at: created_at,
+            created_at,
         };
 
         diesel::insert_into(admin_operation_logs::table)
@@ -349,7 +349,7 @@ impl AuditRepository for PgAuditRepository<'_> {
             metadata: params.metadata().clone(),
             ip_address: ip_address.map(IpNetwork::from),
             user_agent: params.user_agent().map(ToOwned::to_owned),
-            created_at: created_at,
+            created_at,
         };
 
         diesel::insert_into(account_security_events::table)

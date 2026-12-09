@@ -81,7 +81,7 @@ impl PgQueueWorkerRepository<'_> {
             Ok(Some(state)) => {
                 let shutdown_at = state
                     .shutdown_at
-                    .map_or_else(|| "null".to_owned(), |ts| crate::clock::format_rfc3339(ts));
+                    .map_or_else(|| "null".to_owned(), crate::clock::format_rfc3339);
                 tracing::error!(
                     worker.id = %worker.id,
                     stored_worker.id = %state.id,

@@ -350,7 +350,7 @@ impl UserEmailRepository for PgUserEmailRepository<'_> {
             email: email.clone(),
             created_at,
             updated_at: created_at,
-            confirmed_at: Some(created_at.into()),
+            confirmed_at: Some(created_at),
             is_primary,
         };
 

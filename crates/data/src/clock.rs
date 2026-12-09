@@ -13,6 +13,10 @@ use time::OffsetDateTime;
 
 /// Format a UTC timestamp for text fields exposed by the account API and worker
 /// logs.
+///
+/// # Panics
+///
+/// Panics if the timestamp cannot be formatted using the fixed UTC format.
 #[must_use]
 pub fn format_rfc3339(timestamp: OffsetDateTime) -> String {
     let timestamp = timestamp.to_offset(time::UtcOffset::UTC);

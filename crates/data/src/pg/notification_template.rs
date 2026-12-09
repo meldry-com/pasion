@@ -177,7 +177,7 @@ impl NotificationTemplateRepository for PgNotificationTemplateRepository<'_> {
             subject_template: subject_template.clone(),
             body_template: body_template.clone(),
             created_at: now,
-            published_at: Some(now.into()),
+            published_at: Some(now),
         };
 
         diesel::insert_into(notification_template_versions::table)

@@ -136,7 +136,7 @@ impl pasion_data::oauth2::OAuth2AccessTokenRepository for PgOAuth2AccessTokenRep
             oauth2_session_id: Uuid::from(session.id),
             access_token: access_token.clone(),
             created_at,
-            expires_at: expires_at,
+            expires_at,
         };
 
         diesel::insert_into(oauth2_access_tokens::table)

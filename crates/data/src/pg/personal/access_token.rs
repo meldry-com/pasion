@@ -154,7 +154,7 @@ impl PersonalAccessTokenRepository for PgPersonalAccessTokenRepository<'_> {
             personal_session_id: Uuid::from(session.id),
             access_token_sha256: token_sha256,
             created_at,
-            expires_at: expires_at,
+            expires_at,
         };
 
         diesel::insert_into(personal_access_tokens::table)

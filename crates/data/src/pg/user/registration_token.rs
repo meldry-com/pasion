@@ -327,7 +327,7 @@ impl UserRegistrationTokenRepository for PgUserRegistrationTokenRepository<'_> {
             token: token.clone(),
             usage_limit: usage_limit_i32,
             created_at,
-            expires_at: expires_at,
+            expires_at,
         };
 
         diesel::insert_into(user_registration_tokens::table)

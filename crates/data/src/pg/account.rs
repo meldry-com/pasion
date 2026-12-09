@@ -223,7 +223,7 @@ impl AccountRepository for PgAccountRepository<'_> {
                         external_subject: subject,
                         external_display_name: human_name,
                         metadata: serde_json::Value::Object(serde_json::Map::new()),
-                        created_at: created_at,
+                        created_at,
                         last_used_at: None,
                     }
                 },

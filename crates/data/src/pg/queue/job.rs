@@ -205,7 +205,7 @@ impl QueueJobRepository for PgQueueJobRepository<'_> {
             payload,
             metadata,
             created_at,
-            scheduled_at: Some(scheduled_at.into()),
+            scheduled_at: Some(scheduled_at),
             schedule_name: schedule_name.map(ToOwned::to_owned),
             status: "scheduled".to_owned(),
         };

@@ -308,8 +308,8 @@ impl WorkflowRepository for PgWorkflowRepository<'_> {
             completed_at: None,
             failed_at: None,
             cancelled_at: None,
-            expires_at: params.expiration().map(Into::into),
-            created_at: created_at,
+            expires_at: params.expiration(),
+            created_at,
             updated_at: created_at,
         };
 
@@ -494,7 +494,7 @@ impl WorkflowRepository for PgWorkflowRepository<'_> {
             started_at: None,
             completed_at: None,
             failed_at: None,
-            created_at: created_at,
+            created_at,
             updated_at: created_at,
         };
 
@@ -620,7 +620,7 @@ impl WorkflowRepository for PgWorkflowRepository<'_> {
             actor: serde_json::to_value(params.actor())
                 .map_err(DatabaseError::to_invalid_operation)?,
             payload: params.payload().clone(),
-            occurred_at: occurred_at,
+            occurred_at,
         };
 
         diesel::insert_into(workflow_events::table)

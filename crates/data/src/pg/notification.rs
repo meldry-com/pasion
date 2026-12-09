@@ -361,8 +361,8 @@ impl NotificationRepository for PgNotificationRepository<'_> {
             status: request_status_to_db(NotificationRequestStatus::Pending).to_owned(),
             dedupe_key: params.dedupe_key().map(ToOwned::to_owned),
             correlation_key: params.correlation_key().map(ToOwned::to_owned),
-            created_at: created_at,
-            scheduled_at: scheduled_at,
+            created_at,
+            scheduled_at,
             started_at: None,
             completed_at: None,
             cancelled_at: None,
@@ -553,7 +553,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
             attempt_count: 0,
             status: delivery_status_to_db(NotificationDeliveryStatus::Pending).to_owned(),
             last_failure: None,
-            created_at: created_at,
+            created_at,
             reserved_at: None,
             sent_at: None,
             delivered_at: None,
@@ -814,7 +814,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
                 .map_err(DatabaseError::to_invalid_operation)?,
             summary: params.summary().map(ToOwned::to_owned),
             metadata: params.metadata().clone(),
-            occurred_at: occurred_at,
+            occurred_at,
         };
 
         diesel::insert_into(notification_event_logs::table)
@@ -912,7 +912,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
                 user_id: Uuid::from(user.id),
                 channel: channel_to_db(channel).to_owned(),
                 enabled,
-                updated_at: updated_at,
+                updated_at,
             })
             .collect();
 
