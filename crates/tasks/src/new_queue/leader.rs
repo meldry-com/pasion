@@ -198,14 +198,20 @@ pub(super) async fn run_leader_duties(
             }
         }
 
+        // jiff-cron still uses Jiff 0.2. Preserve the instant and its precision
+        // across both versions while evaluating the schedule in UTC.
+        let cron_now = jiff_02::Timestamp::new(now.as_second(), now.subsec_nanosecond())
+            .map_err(|error| QueueRunnerError::ScheduleTimestamp(Box::new(error)))?;
         let Some(next) = schedule
             .expression
-            .after(now.to_zoned(jiff::tz::TimeZone::UTC))
+            .after(cron_now.to_zoned(jiff_02::tz::TimeZone::UTC))
             .next()
         else {
             continue;
         };
-        let next_tick = next.timestamp();
+        let next = next.timestamp();
+        let next_tick = jiff::Timestamp::new(next.as_second(), next.subsec_nanosecond())
+            .map_err(|error| QueueRunnerError::ScheduleTimestamp(Box::new(error)))?;
 
         tracing::info!(
             "Scheduling job for {}, next run at {}",

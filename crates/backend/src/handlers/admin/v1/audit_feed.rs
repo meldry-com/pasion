@@ -42,6 +42,7 @@ pub struct AuditEntry {
 
     /// When the operation was performed.
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     pub created_at: jiff::Timestamp,
 }
 

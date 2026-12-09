@@ -138,7 +138,7 @@ impl CedarEvaluator {
 
         // Inject time context fields for time-based policy evaluation.
         let now = jiff::Timestamp::now();
-        let utc = now.to_zoned(jiff::tz::TimeZone::UTC);
+        let utc = now.to_zoned_datetime(jiff::tz::TimeZone::UTC);
         let day_of_week = match utc.weekday() {
             jiff::civil::Weekday::Monday => "monday",
             jiff::civil::Weekday::Tuesday => "tuesday",

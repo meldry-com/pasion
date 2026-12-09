@@ -13,6 +13,7 @@ figment.workspace = true
 pasion-tasks.workspace = true
 bytes.workspace = true
 jiff.workspace = true
+jiff-02.workspace = true
 deadpool.workspace = true
 futures-util.workspace = true
 headers.workspace = true

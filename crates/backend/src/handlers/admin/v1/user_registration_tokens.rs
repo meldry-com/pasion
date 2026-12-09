@@ -35,6 +35,7 @@ pub struct AddRequest {
 
     /// Point in time after which the token is no longer valid. Never expires
     /// when absent.
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     expires_at: Option<jiff::Timestamp>,
 }
 
@@ -341,6 +342,7 @@ pub struct UpdateRequest {
         deserialize_with = "nullable_field"
     )]
     #[expect(clippy::option_option)]
+    #[schemars(with = "Option<Option<jiff_02::Timestamp>>")]
     expires_at: Option<Option<jiff::Timestamp>>,
 
     /// Updated usage cap, or `null` to remove the limit

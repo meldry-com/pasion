@@ -244,10 +244,12 @@ pub struct FilterParams {
 
     /// Upper bound on the access-token expiry timestamp
     #[serde(rename = "filter[expires_before]")]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     expires_before: Option<jiff::Timestamp>,
 
     /// Lower bound on the access-token expiry timestamp
     #[serde(rename = "filter[expires_after]")]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     expires_after: Option<jiff::Timestamp>,
 
     /// Whether the access token carries an expiry at all

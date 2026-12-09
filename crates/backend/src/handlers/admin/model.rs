@@ -46,18 +46,22 @@ pub struct User {
 
     /// When the user was created
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     created_at: Timestamp,
 
     /// When the user was last updated through the local account model.
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     updated_at: Timestamp,
 
     /// When the user was locked. If null, the user is not locked.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     locked_at: Option<Timestamp>,
 
     /// When the user was deactivated. If null, the user is not deactivated.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     deactivated_at: Option<Timestamp>,
 
     /// Whether the user can request admin privileges.
@@ -111,10 +115,12 @@ pub struct UserEmail {
 
     /// When the object was created
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     created_at: Timestamp,
 
     /// When the object was last updated
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     updated_at: Timestamp,
 
     /// The ID of the user who owns this email address
@@ -126,6 +132,7 @@ pub struct UserEmail {
 
     /// When the email was confirmed, if ever.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     confirmed_at: Option<Timestamp>,
 
     /// Whether this email is the primary email for the account.
@@ -163,10 +170,12 @@ pub struct OAuth2Session {
 
     /// When the object was created
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     created_at: Timestamp,
 
     /// When the session was finished
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     finished_at: Option<Timestamp>,
 
     /// The ID of the user who owns the session
@@ -189,6 +198,7 @@ pub struct OAuth2Session {
 
     /// The last time the session was active
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     last_active_at: Option<Timestamp>,
 
     /// The last IP address used by the session
@@ -233,10 +243,12 @@ pub struct UserSession {
 
     /// When the object was created
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     created_at: Timestamp,
 
     /// When the session was finished
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     finished_at: Option<Timestamp>,
 
     /// The ID of the user who owns the session
@@ -248,6 +260,7 @@ pub struct UserSession {
 
     /// The last time the session was active
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     last_active_at: Option<Timestamp>,
 
     /// The last IP address used by the session
@@ -285,10 +298,12 @@ pub struct UpstreamOAuthLink {
 
     /// When the object was created
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     created_at: Timestamp,
 
     /// When the object was last updated
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     updated_at: Timestamp,
 
     /// The ID of the provider
@@ -337,6 +352,7 @@ pub struct PolicyData {
 
     /// The creation date of the policy data
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     created_at: Timestamp,
 
     /// The policy data content
@@ -382,18 +398,22 @@ pub struct UserRegistrationToken {
 
     /// When the token was created
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     created_at: Timestamp,
 
     /// When the token was last used. If null, the token has never been used.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     last_used_at: Option<Timestamp>,
 
     /// When the token expires. If null, the token never expires.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     expires_at: Option<Timestamp>,
 
     /// When the token was revoked. If null, the token is not revoked.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     revoked_at: Option<Timestamp>,
 }
 
@@ -442,10 +462,12 @@ pub struct UpstreamOAuthProvider {
 
     /// When the provider was created
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     created_at: Timestamp,
 
     /// When the provider was disabled. If null, the provider is enabled.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     disabled_at: Option<Timestamp>,
 
     /// Origin of this provider row.
@@ -588,10 +610,12 @@ pub struct PersonalSession {
 
     /// When the session was created
     #[salvo(schema(value_type = String, format = "date-time"))]
+    #[schemars(with = "jiff_02::Timestamp")]
     created_at: Timestamp,
 
     /// When the session was revoked, if applicable
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     revoked_at: Option<Timestamp>,
 
     /// The ID of the user who owns this session (if user-owned)
@@ -614,6 +638,7 @@ pub struct PersonalSession {
 
     /// When the session was last active
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     last_active_at: Option<Timestamp>,
 
     /// IP address of last activity
@@ -624,6 +649,7 @@ pub struct PersonalSession {
     /// after this time.
     /// None if the current token won't expire or if the session is revoked.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
+    #[schemars(with = "Option<jiff_02::Timestamp>")]
     expires_at: Option<Timestamp>,
 
     /// The actual access token (only returned on creation or regeneration)

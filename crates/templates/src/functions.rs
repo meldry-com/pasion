@@ -385,7 +385,7 @@ impl Object for TranslateHandle {
                 // displaying UTC is unambiguous; localising by timezone
                 // would require storing the user's preferred TZ and is not
                 // yet modelled.
-                let parsed_date = parsed_date.to_zoned(jiff::tz::TimeZone::UTC);
+                let parsed_date = parsed_date.to_zoned_datetime(jiff::tz::TimeZone::UTC);
                 let time_of_day = pasion_i18n::icu_datetime::input::Time::try_new(
                     u8::try_from(parsed_date.hour()).unwrap_or_default(),
                     u8::try_from(parsed_date.minute()).unwrap_or_default(),

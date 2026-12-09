@@ -20,6 +20,9 @@ pub enum QueueRunnerError {
     #[error("Invalid schedule expression")]
     InvalidSchedule(#[from] jiff_cron::error::Error),
 
+    #[error("Cron schedule timestamp is out of range")]
+    ScheduleTimestamp(#[source] Box<dyn std::error::Error + Send + Sync>),
+
     #[error("Worker is not the leader")]
     NotLeader,
 }
