@@ -423,7 +423,7 @@ jobs:
     steps:
 
       - name: Create GitHub release
-        uses: softprops/action-gh-release@v3.0.4
+        uses: softprops/action-gh-release@v3.0.5
         with:
           draft: true
           generate_release_notes: true
