@@ -2318,7 +2318,7 @@ mod tests {
         ))
         .bearer(&token)
         .json(json!({
-            "expires_at": new_expiry
+            "expires_at": new_expiry.format(&time::format_description::well_known::Rfc3339).unwrap()
         }));
 
         let response = state.request(request).await;
@@ -2522,7 +2522,7 @@ mod tests {
         ))
         .bearer(&token)
         .json(json!({
-            "expires_at": new_expiry,
+            "expires_at": new_expiry.format(&time::format_description::well_known::Rfc3339).unwrap(),
             "usage_limit": 20
         }));
 
