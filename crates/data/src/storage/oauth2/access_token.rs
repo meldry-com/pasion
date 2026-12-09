@@ -1,7 +1,7 @@
 use async_trait::async_trait;
-use jiff::{SignedDuration, Timestamp};
 use pasion_data::{AccessToken, Clock, Session};
 use rand_core::RngCore;
+use time::{Duration as SignedDuration, OffsetDateTime};
 use ulid::Ulid;
 
 use crate::repository_impl;
@@ -118,10 +118,10 @@ pub trait OAuth2AccessTokenRepository: Send + Sync {
     /// Returns [`Self::Error`] if the underlying repository fails
     async fn cleanup_revoked(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 
     /// Cleanup expired access tokens
     ///
@@ -140,10 +140,10 @@ pub trait OAuth2AccessTokenRepository: Send + Sync {
     /// Returns [`Self::Error`] if the underlying repository fails
     async fn cleanup_expired(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 }
 
 repository_impl!(OAuth2AccessTokenRepository:
@@ -177,15 +177,15 @@ repository_impl!(OAuth2AccessTokenRepository:
 
     async fn cleanup_revoked(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 
     async fn cleanup_expired(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 );

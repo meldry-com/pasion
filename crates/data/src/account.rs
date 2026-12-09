@@ -1,6 +1,6 @@
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use time::OffsetDateTime;
 
 use crate::Ulid;
 pub use crate::{pg::account::PgAccountRepository, storage::account::*};
@@ -22,11 +22,13 @@ pub struct AccountContactPoint {
     /// Whether this contact point has been verified.
     pub verified: bool,
     /// When verification was completed, if applicable.
-    pub verified_at: Option<Timestamp>,
+    #[serde(with = "time::serde::rfc3339::option", default)]
+    pub verified_at: Option<OffsetDateTime>,
     /// Whether this is the user's primary contact for this channel.
     pub is_primary: bool,
     /// When this contact point was created.
-    pub created_at: Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 }
 
 /// Channel type for a contact point.
@@ -58,9 +60,11 @@ pub struct AccountIdentityBinding {
     /// Optional structured metadata about the binding.
     pub metadata: Value,
     /// When this binding was established.
-    pub created_at: Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     /// When the binding was last used for authentication.
-    pub last_used_at: Option<Timestamp>,
+    #[serde(with = "time::serde::rfc3339::option", default)]
+    pub last_used_at: Option<OffsetDateTime>,
 }
 
 /// Type of external identity provider.

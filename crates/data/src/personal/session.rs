@@ -1,8 +1,8 @@
 use std::net::IpAddr;
 
-use jiff::Timestamp;
 use oauth2_types::scope::Scope;
 use serde::Serialize;
+use time::OffsetDateTime;
 use ulid::Ulid;
 
 use crate::{Client, InvalidTransitionError, User};
@@ -16,7 +16,7 @@ pub enum SessionState {
     /// The session has been explicitly terminated.
     Revoked {
         /// Instant at which the session was revoked.
-        revoked_at: Timestamp,
+        revoked_at: OffsetDateTime,
     },
 }
 
@@ -39,7 +39,7 @@ impl SessionState {
     ///
     /// Fails with [`InvalidTransitionError`] when the session was already
     /// revoked.
-    pub fn revoke(self, revoked_at: Timestamp) -> Result<Self, InvalidTransitionError> {
+    pub fn revoke(self, revoked_at: OffsetDateTime) -> Result<Self, InvalidTransitionError> {
         match self {
             Self::Valid => Ok(Self::Revoked { revoked_at }),
             Self::Revoked { .. } => Err(InvalidTransitionError),
@@ -48,7 +48,7 @@ impl SessionState {
 
     /// If the session has been revoked, returns the instant it happened.
     #[must_use]
-    pub fn revoked_at(&self) -> Option<Timestamp> {
+    pub fn revoked_at(&self) -> Option<OffsetDateTime> {
         match self {
             Self::Valid => None,
             Self::Revoked { revoked_at } => Some(*revoked_at),
@@ -67,8 +67,10 @@ pub struct PersonalSession {
     /// OAuth 2-compatible scope granted to this session.  May optionally
     /// contain a device scope (personal sessions are not required to have one).
     pub scope: Scope,
-    pub created_at: Timestamp,
-    pub last_active_at: Option<Timestamp>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub last_active_at: Option<OffsetDateTime>,
     pub last_active_ip: Option<IpAddr>,
 }
 
@@ -108,7 +110,7 @@ impl PersonalSession {
     /// # Errors
     ///
     /// Returns [`InvalidTransitionError`] if the session was already revoked.
-    pub fn finish(mut self, revoked_at: Timestamp) -> Result<Self, InvalidTransitionError> {
+    pub fn finish(mut self, revoked_at: OffsetDateTime) -> Result<Self, InvalidTransitionError> {
         self.state = self.state.revoke(revoked_at)?;
         Ok(self)
     }

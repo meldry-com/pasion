@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
-use jiff::SignedDuration;
 use serde::Serialize;
+use time::Duration as SignedDuration;
 use url::Url;
 
 /// Which Captcha service is being used

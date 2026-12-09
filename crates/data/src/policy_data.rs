@@ -9,7 +9,8 @@ pub struct PolicyData {
     /// Unique identifier for this policy data revision.
     pub id: Ulid,
     /// When this revision was persisted.
-    pub created_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: time::OffsetDateTime,
     /// Arbitrary policy payload consumed by the policy engine.
     pub data: serde_json::Value,
 }

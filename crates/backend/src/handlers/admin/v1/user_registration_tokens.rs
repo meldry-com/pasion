@@ -35,7 +35,9 @@ pub struct AddRequest {
 
     /// Point in time after which the token is no longer valid. Never expires
     /// when absent.
-    expires_at: Option<jiff::Timestamp>,
+    #[serde(with = "time::serde::rfc3339::option", default)]
+    #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
+    expires_at: Option<time::OffsetDateTime>,
 }
 
 /// Create a new user-registration token.
@@ -338,10 +340,11 @@ pub struct UpdateRequest {
     #[serde(
         skip_serializing_if = "Option::is_none",
         default,
-        deserialize_with = "nullable_field"
+        deserialize_with = "nullable_expiry"
     )]
     #[expect(clippy::option_option)]
-    expires_at: Option<Option<jiff::Timestamp>>,
+    #[schemars(with = "Option<Option<crate::handlers::admin::schema::Timestamp>>")]
+    expires_at: Option<Option<time::OffsetDateTime>>,
 
     /// Updated usage cap, or `null` to remove the limit
     #[expect(clippy::option_option)]
@@ -351,6 +354,19 @@ pub struct UpdateRequest {
         deserialize_with = "nullable_field"
     )]
     usage_limit: Option<Option<u32>>,
+}
+
+fn nullable_expiry<'de, D>(
+    deserializer: D,
+) -> Result<Option<Option<time::OffsetDateTime>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(serde::Deserialize)]
+    struct Timestamp(#[serde(with = "time::serde::rfc3339")] time::OffsetDateTime);
+
+    nullable_field::<Option<Timestamp>, D>(deserializer)
+        .map(|value| value.map(|timestamp| timestamp.map(|timestamp| timestamp.0)))
 }
 
 /// Apply partial updates to a registration token's mutable fields.
@@ -406,9 +422,9 @@ pub async fn update_token(
 mod tests {
     use hyper::{Request, StatusCode};
     use insta::assert_json_snapshot;
-    use jiff::SignedDuration;
     use pasion_data::Clock as _;
     use serde_json::json;
+    use time::Duration as SignedDuration;
     use ulid::Ulid;
 
     use crate::handlers::test_utils::{RequestBuilderExt, ResponseExt, TestState, setup};
@@ -714,7 +730,7 @@ mod tests {
             .unwrap();
 
         // 5 -- already expired
-        let past = ts.clock.now() - SignedDuration::from_hours(24);
+        let past = ts.clock.now() - SignedDuration::hours(24);
         repo.user_registration_token()
             .add(
                 &mut ts.rng(),
@@ -2103,7 +2119,7 @@ mod tests {
 
         repo.save().await.unwrap();
 
-        state.clock.advance(SignedDuration::from_mins(1));
+        state.clock.advance(SignedDuration::minutes(1));
 
         let request = Request::post(format!(
             "/api/admin/v1/user-registration-tokens/{}/revoke",
@@ -2291,7 +2307,7 @@ mod tests {
         repo.save().await.unwrap();
 
         // Set an expiry date
-        let new_expiry = state.clock.now() + SignedDuration::from_hours(24 * 30);
+        let new_expiry = state.clock.now() + SignedDuration::hours(24 * 30);
         let request = Request::put(format!(
             "/api/admin/v1/user-registration-tokens/{}",
             reg_token.id
@@ -2495,7 +2511,7 @@ mod tests {
 
         repo.save().await.unwrap();
 
-        let new_expiry = state.clock.now() + SignedDuration::from_hours(24 * 30);
+        let new_expiry = state.clock.now() + SignedDuration::hours(24 * 30);
         let request = Request::put(format!(
             "/api/admin/v1/user-registration-tokens/{}",
             reg_token.id
@@ -2552,7 +2568,7 @@ mod tests {
                 &state.clock,
                 "test_update_none".to_owned(),
                 Some(5),
-                Some(state.clock.now() + SignedDuration::from_hours(24 * 30)),
+                Some(state.clock.now() + SignedDuration::hours(24 * 30)),
             )
             .await
             .unwrap();

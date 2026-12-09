@@ -19,7 +19,6 @@ use hyper::{
     Request, Response, StatusCode,
     header::{CONTENT_TYPE, COOKIE},
 };
-use jiff::SignedDuration;
 use oauth2_types::scope::Scope;
 use pasion_config::RateLimitingConfig;
 use pasion_data::{
@@ -42,6 +41,7 @@ use salvo::{
     test::{ResponseExt as SalvoResponseExt, TestClient},
 };
 use serde::{Serialize, de::DeserializeOwned};
+use time::Duration as SignedDuration;
 use tokio_util::{
     sync::{CancellationToken, DropGuard},
     task::TaskTracker,
@@ -141,7 +141,7 @@ fn workspace_root() -> camino::Utf8PathBuf {
 
 pub fn test_site_config() -> SiteConfig {
     SiteConfig {
-        access_token_ttl: SignedDuration::from_mins(5),
+        access_token_ttl: SignedDuration::minutes(5),
         server_name: "example.com".to_owned(),
         policy_uri: Some("https://example.com/policy".parse().unwrap()),
         tos_uri: Some("https://example.com/tos".parse().unwrap()),

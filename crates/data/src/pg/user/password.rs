@@ -28,8 +28,8 @@ struct UserPasswordLookup {
     hashed_password: String,
     version: i32,
     upgraded_from_id: Option<Uuid>,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: jiff::Timestamp,
+
+    created_at: time::OffsetDateTime,
 }
 
 #[derive(Insertable)]
@@ -40,8 +40,8 @@ struct NewUserPassword {
     hashed_password: String,
     version: i32,
     upgraded_from_id: Option<Uuid>,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: jiff::Timestamp,
+
+    created_at: time::OffsetDateTime,
 }
 
 #[async_trait]

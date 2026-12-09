@@ -1,8 +1,6 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{
     BrowserSession, Clock, Page, Pagination, UpstreamOAuthAuthorizationSession,
     UpstreamOAuthAuthorizationSessionState, UpstreamOAuthLink, UpstreamOAuthProvider, new_id,
@@ -10,6 +8,7 @@ use pasion_data::{
     upstream_oauth2::{UpstreamOAuthSessionFilter, UpstreamOAuthSessionRepository},
 };
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -43,15 +42,15 @@ struct SessionLookup {
     id_token: Option<String>,
     id_token_claims: Option<serde_json::Value>,
     userinfo: Option<serde_json::Value>,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    completed_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    consumed_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    completed_at: Option<OffsetDateTime>,
+
+    consumed_at: Option<OffsetDateTime>,
     extra_callback_parameters: Option<serde_json::Value>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    unlinked_at: Option<Timestamp>,
+
+    unlinked_at: Option<OffsetDateTime>,
 }
 
 impl Node<Ulid> for SessionLookup {
@@ -158,10 +157,10 @@ struct NewSession {
     state: String,
     code_challenge_verifier: Option<String>,
     nonce: Option<String>,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    completed_at: Option<jiff_diesel::Timestamp>,
-    consumed_at: Option<jiff_diesel::Timestamp>,
+
+    created_at: OffsetDateTime,
+    completed_at: Option<time::OffsetDateTime>,
+    consumed_at: Option<time::OffsetDateTime>,
     id_token: Option<String>,
     userinfo: Option<serde_json::Value>,
 }
@@ -278,7 +277,7 @@ impl UpstreamOAuthSessionRepository for PgUpstreamOAuthSessionRepository<'_> {
         .set((
             upstream_oauth_authorization_sessions::upstream_oauth_link_id
                 .eq(Some(Uuid::from(upstream_oauth_link.id))),
-            upstream_oauth_authorization_sessions::completed_at.eq(Some(completed_at).to_diesel()),
+            upstream_oauth_authorization_sessions::completed_at.eq(Some(completed_at)),
             upstream_oauth_authorization_sessions::id_token.eq(&id_token),
             upstream_oauth_authorization_sessions::id_token_claims.eq(&id_token_claims),
             upstream_oauth_authorization_sessions::extra_callback_parameters
@@ -324,7 +323,7 @@ impl UpstreamOAuthSessionRepository for PgUpstreamOAuthSessionRepository<'_> {
                 .find(Uuid::from(upstream_oauth_authorization_session.id)),
         )
         .set((
-            upstream_oauth_authorization_sessions::consumed_at.eq(Some(consumed_at).to_diesel()),
+            upstream_oauth_authorization_sessions::consumed_at.eq(Some(consumed_at)),
             upstream_oauth_authorization_sessions::user_session_id
                 .eq(Some(Uuid::from(browser_session.id))),
         ))

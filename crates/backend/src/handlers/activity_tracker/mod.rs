@@ -41,7 +41,7 @@ enum Message {
     Record {
         kind: SessionKind,
         id: Ulid,
-        date_time: jiff::Timestamp,
+        date_time: time::OffsetDateTime,
         ip: Option<IpAddr>,
     },
     Flush(tokio::sync::oneshot::Sender<()>),

@@ -7,7 +7,6 @@
 
 use std::sync::Arc;
 
-use jiff::SignedDuration;
 use oauth2_types::{
     matrix_scope::{InvalidMatrixLoginScope, validate_matrix_login_scope},
     pkce::CodeChallengeError,
@@ -32,6 +31,7 @@ use pasion_matrix::HomeserverAdmin;
 use pasion_policy::Policy;
 use pasion_templates::{DeviceNameContext, TemplateContext, Templates};
 use thiserror::Error;
+use time::Duration as SignedDuration;
 use tracing::{debug, error, info, warn};
 use ulid::Ulid;
 
@@ -355,7 +355,7 @@ pub async fn exchange_authorization_code(
             );
 
             // Ending the session if the token was already exchanged more than 20s ago
-            if now.duration_since(exchanged_at) > SignedDuration::from_secs(20) {
+            if (now - exchanged_at) > SignedDuration::seconds(20) {
                 warn!(oauth_session.id = %session_id, "Ending potentially compromised session");
                 let session = repo.oauth2_session().lookup(session_id).await?.ok_or(
                     AuthorizationCodeExchangeError::NoSuchOAuthSession(session_id),
@@ -379,7 +379,7 @@ pub async fn exchange_authorization_code(
             session_id,
             fulfilled_at,
         } => {
-            if now.duration_since(fulfilled_at) > SignedDuration::from_mins(10) {
+            if (now - fulfilled_at) > SignedDuration::minutes(10) {
                 warn!(
                     oauth2_client.id = %client.id,
                     authorization_grant.id = %authz_grant.id,

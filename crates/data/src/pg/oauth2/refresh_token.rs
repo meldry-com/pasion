@@ -1,10 +1,9 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{AccessToken, Clock, RefreshToken, RefreshTokenState, Session, new_id};
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -33,12 +32,12 @@ impl<'c> PgOAuth2RefreshTokenRepository<'c> {
 struct OAuth2RefreshTokenRow {
     id: Uuid,
     refresh_token: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    consumed_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    revoked_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    consumed_at: Option<OffsetDateTime>,
+
+    revoked_at: Option<OffsetDateTime>,
     oauth2_access_token_id: Option<Uuid>,
     oauth2_session_id: Uuid,
     next_oauth2_refresh_token_id: Option<Uuid>,
@@ -90,8 +89,8 @@ struct NewOAuth2RefreshToken {
     oauth2_session_id: Uuid,
     oauth2_access_token_id: Uuid,
     refresh_token: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 #[async_trait]
@@ -198,7 +197,7 @@ impl pasion_data::oauth2::OAuth2RefreshTokenRepository for PgOAuth2RefreshTokenR
         let rows_affected =
             diesel::update(oauth2_refresh_tokens::table.find(Uuid::from(refresh_token.id)))
                 .set((
-                    oauth2_refresh_tokens::consumed_at.eq(Some(consumed_at).to_diesel()),
+                    oauth2_refresh_tokens::consumed_at.eq(Some(consumed_at)),
                     oauth2_refresh_tokens::next_oauth2_refresh_token_id
                         .eq(Some(Uuid::from(replaced_by.id))),
                 ))
@@ -229,7 +228,7 @@ impl pasion_data::oauth2::OAuth2RefreshTokenRepository for PgOAuth2RefreshTokenR
         let revoked_at = clock.now();
         let rows_affected =
             diesel::update(oauth2_refresh_tokens::table.find(Uuid::from(refresh_token.id)))
-                .set(oauth2_refresh_tokens::revoked_at.eq(Some(revoked_at).to_diesel()))
+                .set(oauth2_refresh_tokens::revoked_at.eq(Some(revoked_at)))
                 .execute(self.conn)
                 .await?;
 
@@ -243,10 +242,10 @@ impl pasion_data::oauth2::OAuth2RefreshTokenRepository for PgOAuth2RefreshTokenR
     #[tracing::instrument(name = "db.oauth2_refresh_token.cleanup_revoked", skip_all, err)]
     async fn cleanup_revoked(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
         let limit_i64 = i64::try_from(limit).unwrap_or(i64::MAX);
 
         let res: CleanupResult = diesel::sql_query(
@@ -276,25 +275,22 @@ impl pasion_data::oauth2::OAuth2RefreshTokenRepository for PgOAuth2RefreshTokenR
                 FROM deleted
             ",
         )
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since.to_diesel())
-        .bind::<diesel::sql_types::Timestamptz, _>(until.to_diesel())
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since)
+        .bind::<diesel::sql_types::Timestamptz, _>(until)
         .bind::<diesel::sql_types::BigInt, _>(limit_i64)
         .get_result(self.conn)
         .await?;
 
-        Ok((
-            res.count.try_into().unwrap_or(usize::MAX),
-            res.last_ts.map(jiff_diesel::Timestamp::to_jiff),
-        ))
+        Ok((res.count.try_into().unwrap_or(usize::MAX), res.last_ts))
     }
 
     #[tracing::instrument(name = "db.oauth2_refresh_token.cleanup_consumed", skip_all, err)]
     async fn cleanup_consumed(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
         let limit_i64 = i64::try_from(limit).unwrap_or(i64::MAX);
 
         let res: CleanupResult = diesel::sql_query(
@@ -326,15 +322,12 @@ impl pasion_data::oauth2::OAuth2RefreshTokenRepository for PgOAuth2RefreshTokenR
                 FROM deleted
             ",
         )
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since.to_diesel())
-        .bind::<diesel::sql_types::Timestamptz, _>(until.to_diesel())
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since)
+        .bind::<diesel::sql_types::Timestamptz, _>(until)
         .bind::<diesel::sql_types::BigInt, _>(limit_i64)
         .get_result(self.conn)
         .await?;
 
-        Ok((
-            res.count.try_into().unwrap_or(usize::MAX),
-            res.last_ts.map(jiff_diesel::Timestamp::to_jiff),
-        ))
+        Ok((res.count.try_into().unwrap_or(usize::MAX), res.last_ts))
     }
 }

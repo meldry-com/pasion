@@ -59,9 +59,11 @@ impl AliyunSmsTransport {
         to: &str,
         template_params: &HashMap<String, String>,
     ) -> Result<(), SmsTransportError> {
-        let timestamp = jiff::Timestamp::now()
-            .strftime("%Y-%m-%dT%H:%M:%SZ")
-            .to_string();
+        let timestamp = time::OffsetDateTime::now_utc()
+            .format(time::macros::format_description!(
+                "[year]-[month]-[day]T[hour]:[minute]:[second]Z"
+            ))
+            .expect("valid timestamp format");
         let nonce = random_nonce();
         let template_param_json =
             serde_json::to_string(template_params).unwrap_or_else(|_| String::from("{}"));

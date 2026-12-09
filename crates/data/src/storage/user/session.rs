@@ -1,11 +1,11 @@
 use std::net::IpAddr;
 
 use async_trait::async_trait;
-use jiff::Timestamp;
 use pasion_data::{
     Authentication, BrowserSession, Clock, Password, UpstreamOAuthAuthorizationSession, User,
 };
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 
 use crate::{
@@ -33,8 +33,8 @@ impl BrowserSessionState {
 pub struct BrowserSessionFilter<'a> {
     user: Option<&'a User>,
     state: Option<BrowserSessionState>,
-    last_active_before: Option<Timestamp>,
-    last_active_after: Option<Timestamp>,
+    last_active_before: Option<OffsetDateTime>,
+    last_active_after: Option<OffsetDateTime>,
     authenticated_by_upstream_sessions: Option<UpstreamOAuthSessionFilter<'a>>,
 }
 
@@ -60,14 +60,14 @@ impl<'a> BrowserSessionFilter<'a> {
 
     /// Only return sessions with a last active time before the given time
     #[must_use]
-    pub fn with_last_active_before(mut self, last_active_before: Timestamp) -> Self {
+    pub fn with_last_active_before(mut self, last_active_before: OffsetDateTime) -> Self {
         self.last_active_before = Some(last_active_before);
         self
     }
 
     /// Only return sessions with a last active time after the given time
     #[must_use]
-    pub fn with_last_active_after(mut self, last_active_after: Timestamp) -> Self {
+    pub fn with_last_active_after(mut self, last_active_after: OffsetDateTime) -> Self {
         self.last_active_after = Some(last_active_after);
         self
     }
@@ -76,7 +76,7 @@ impl<'a> BrowserSessionFilter<'a> {
     ///
     /// Returns [`None`] if no client filter was set
     #[must_use]
-    pub fn last_active_before(&self) -> Option<Timestamp> {
+    pub fn last_active_before(&self) -> Option<OffsetDateTime> {
         self.last_active_before
     }
 
@@ -84,7 +84,7 @@ impl<'a> BrowserSessionFilter<'a> {
     ///
     /// Returns [`None`] if no client filter was set
     #[must_use]
-    pub fn last_active_after(&self) -> Option<Timestamp> {
+    pub fn last_active_after(&self) -> Option<OffsetDateTime> {
         self.last_active_after
     }
 
@@ -299,7 +299,7 @@ pub trait BrowserSessionRepository: Send + Sync {
     /// Returns [`Self::Error`] if the underlying repository fails
     async fn record_batch_activity(
         &mut self,
-        activity: Vec<(Ulid, Timestamp, Option<IpAddr>)>,
+        activity: Vec<(Ulid, OffsetDateTime, Option<IpAddr>)>,
     ) -> Result<(), Self::Error>;
 
     /// Cleanup finished [`BrowserSession`]s
@@ -321,10 +321,10 @@ pub trait BrowserSessionRepository: Send + Sync {
     /// Returns [`Self::Error`] if the underlying repository fails
     async fn cleanup_finished(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 
     /// Clear IP addresses from sessions inactive since the threshold
     ///
@@ -345,10 +345,10 @@ pub trait BrowserSessionRepository: Send + Sync {
     /// Returns [`Self::Error`] if the underlying repository fails
     async fn cleanup_inactive_ips(
         &mut self,
-        since: Option<Timestamp>,
-        threshold: Timestamp,
+        since: Option<OffsetDateTime>,
+        threshold: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 }
 
 repository_impl!(BrowserSessionRepository:
@@ -403,20 +403,20 @@ repository_impl!(BrowserSessionRepository:
 
     async fn record_batch_activity(
         &mut self,
-        activity: Vec<(Ulid, Timestamp, Option<IpAddr>)>,
+        activity: Vec<(Ulid, OffsetDateTime, Option<IpAddr>)>,
     ) -> Result<(), Self::Error>;
 
     async fn cleanup_finished(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 
     async fn cleanup_inactive_ips(
         &mut self,
-        since: Option<Timestamp>,
-        threshold: Timestamp,
+        since: Option<OffsetDateTime>,
+        threshold: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error>;
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error>;
 );

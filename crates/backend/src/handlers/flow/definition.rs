@@ -122,7 +122,7 @@ impl FlowDefinitionFile {
         self,
         rng: &mut (dyn rand_core::RngCore + Send),
     ) -> (FlowDefinition, Vec<FlowStageBinding>) {
-        let now = jiff::Timestamp::now();
+        let now = time::OffsetDateTime::now_utc();
         let flow_id = new_id(now, rng);
 
         let designation = match self.designation.as_str() {

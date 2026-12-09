@@ -1,8 +1,6 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{
     Clock, Page, Pagination, UpstreamOAuthLink, UpstreamOAuthLinkPatch, UpstreamOAuthProvider,
     User, new_id,
@@ -10,6 +8,7 @@ use pasion_data::{
     upstream_oauth2::{UpstreamOAuthLinkFilter, UpstreamOAuthLinkRepository},
 };
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -40,10 +39,10 @@ struct LinkLookup {
     user_id: Option<Uuid>,
     subject: String,
     human_account_name: Option<String>,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    updated_at: Timestamp,
+
+    created_at: OffsetDateTime,
+
+    updated_at: OffsetDateTime,
 }
 
 impl Node<Ulid> for LinkLookup {
@@ -75,10 +74,10 @@ struct NewLink {
     user_id: Option<Uuid>,
     subject: String,
     human_account_name: Option<String>,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    updated_at: Timestamp,
+
+    created_at: OffsetDateTime,
+
+    updated_at: OffsetDateTime,
 }
 
 #[async_trait]
@@ -210,7 +209,7 @@ impl UpstreamOAuthLinkRepository for PgUpstreamOAuthLinkRepository<'_> {
         diesel::update(upstream_oauth_links::table.find(Uuid::from(upstream_oauth_link.id)))
             .set((
                 upstream_oauth_links::user_id.eq(Some(Uuid::from(user.id))),
-                upstream_oauth_links::updated_at.eq(Timestamp::now().to_diesel()),
+                upstream_oauth_links::updated_at.eq(OffsetDateTime::now_utc()),
             ))
             .execute(self.conn)
             .await?;
@@ -270,7 +269,7 @@ impl UpstreamOAuthLinkRepository for PgUpstreamOAuthLinkRepository<'_> {
                     upstream_oauth_links::subject.eq(&upstream_oauth_link.subject),
                     upstream_oauth_links::human_account_name
                         .eq(upstream_oauth_link.human_account_name.as_deref()),
-                    upstream_oauth_links::updated_at.eq(upstream_oauth_link.updated_at.to_diesel()),
+                    upstream_oauth_links::updated_at.eq(upstream_oauth_link.updated_at),
                 ))
                 .execute(self.conn)
                 .await?;
@@ -418,7 +417,7 @@ impl UpstreamOAuthLinkRepository for PgUpstreamOAuthLinkRepository<'_> {
         )
         .set((
             upstream_oauth_authorization_sessions::upstream_oauth_link_id.eq(None::<Uuid>),
-            upstream_oauth_authorization_sessions::unlinked_at.eq(Some(clock.now().to_diesel())),
+            upstream_oauth_authorization_sessions::unlinked_at.eq(Some(clock.now())),
         ))
         .execute(self.conn)
         .await?;

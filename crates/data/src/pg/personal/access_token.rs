@@ -1,14 +1,13 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{
     Clock, new_id,
     personal::{PersonalAccessToken, PersonalAccessTokenRepository, session::PersonalSession},
 };
 use rand_core::RngCore;
 use sha2::{Digest, Sha256};
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -34,12 +33,12 @@ impl<'c> PgPersonalAccessTokenRepository<'c> {
 struct PersonalAccessTokenRow {
     id: Uuid,
     personal_session_id: Uuid,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    expires_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    revoked_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    expires_at: Option<OffsetDateTime>,
+
+    revoked_at: Option<OffsetDateTime>,
 }
 
 impl From<PersonalAccessTokenRow> for PersonalAccessToken {
@@ -61,9 +60,9 @@ struct NewPersonalAccessToken {
     id: Uuid,
     personal_session_id: Uuid,
     access_token_sha256: Vec<u8>,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    expires_at: Option<jiff_diesel::Timestamp>,
+
+    created_at: OffsetDateTime,
+    expires_at: Option<time::OffsetDateTime>,
 }
 
 #[async_trait]
@@ -141,7 +140,7 @@ impl PersonalAccessTokenRepository for PgPersonalAccessTokenRepository<'_> {
         clock: &dyn Clock,
         session: &PersonalSession,
         access_token: &str,
-        expires_after: Option<jiff::SignedDuration>,
+        expires_after: Option<time::Duration>,
     ) -> Result<PersonalAccessToken, Self::Error> {
         let created_at = clock.now();
         let id = new_id(created_at, rng);
@@ -155,7 +154,7 @@ impl PersonalAccessTokenRepository for PgPersonalAccessTokenRepository<'_> {
             personal_session_id: Uuid::from(session.id),
             access_token_sha256: token_sha256,
             created_at,
-            expires_at: expires_at.map(jiff_diesel::Timestamp::from),
+            expires_at,
         };
 
         diesel::insert_into(personal_access_tokens::table)
@@ -189,7 +188,7 @@ impl PersonalAccessTokenRepository for PgPersonalAccessTokenRepository<'_> {
         let revoked_at = clock.now();
         let rows_affected =
             diesel::update(personal_access_tokens::table.find(Uuid::from(access_token.id)))
-                .set(personal_access_tokens::revoked_at.eq(Some(revoked_at).to_diesel()))
+                .set(personal_access_tokens::revoked_at.eq(Some(revoked_at)))
                 .execute(self.conn)
                 .await?;
 

@@ -1,6 +1,6 @@
 pub mod session;
 
-use jiff::Timestamp;
+use time::OffsetDateTime;
 use ulid::Ulid;
 
 /// A bearer token that grants access to a
@@ -12,18 +12,18 @@ pub struct PersonalAccessToken {
     /// The session this token authenticates.
     pub session_id: Ulid,
     /// When the token was issued.
-    pub created_at: Timestamp,
+    pub created_at: OffsetDateTime,
     /// Optional hard expiry; `None` means the token lives until revoked.
-    pub expires_at: Option<Timestamp>,
+    pub expires_at: Option<OffsetDateTime>,
     /// Set when the token is explicitly revoked; `None` while active.
-    pub revoked_at: Option<Timestamp>,
+    pub revoked_at: Option<OffsetDateTime>,
 }
 
 impl PersonalAccessToken {
     /// A token is valid when it has not been revoked and, if it carries an
     /// expiry, that expiry has not yet passed.
     #[must_use]
-    pub fn is_valid(&self, now: Timestamp) -> bool {
+    pub fn is_valid(&self, now: OffsetDateTime) -> bool {
         if self.revoked_at.is_some() {
             return false;
         }

@@ -54,7 +54,7 @@ pub async fn access_token_with_client_credentials(
     client_credentials: ClientCredentials,
     token_endpoint: &Url,
     scope: Option<Scope>,
-    now: jiff::Timestamp,
+    now: time::OffsetDateTime,
     rng: &mut impl Rng,
 ) -> Result<AccessTokenResponse, TokenRequestError> {
     tracing::debug!("Requesting access token with client credentials...");

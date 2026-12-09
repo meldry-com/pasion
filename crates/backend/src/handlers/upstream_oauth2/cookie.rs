@@ -4,17 +4,17 @@
 //! implements the shared [`TimedCookie`] trait, which supplies `load`/`save`
 //! and centralises the expiry ceremony.
 
-use jiff::SignedDuration;
 use pasion_data::PostAuthAction;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use time::Duration as SignedDuration;
 use ulid::Ulid;
 
 use crate::salvo_utils::cookies::{TimedCookie, ulid_is_expired};
 
 /// Sessions expire after 10 minutes.
 fn upstream_session_max_age() -> SignedDuration {
-    SignedDuration::from_mins(10)
+    SignedDuration::minutes(10)
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -40,7 +40,7 @@ impl TimedCookie for UpstreamSessions {
         upstream_session_max_age()
     }
 
-    fn expire(mut self, now: jiff::Timestamp) -> Self {
+    fn expire(mut self, now: time::OffsetDateTime) -> Self {
         let max_age = Self::max_age();
         self.0
             .retain(|payload| !ulid_is_expired(payload.session, now, max_age));
@@ -138,7 +138,11 @@ mod tests {
 
     #[test]
     fn test_session_cookie() {
-        let now = "2018-01-18T01:30:22Z".parse::<jiff::Timestamp>().unwrap();
+        let now = time::OffsetDateTime::parse(
+            "2018-01-18T01:30:22Z",
+            &time::format_description::well_known::Rfc3339,
+        )
+        .unwrap();
         let mut rng = ChaChaRng::seed_from_u64(42);
 
         let sessions = UpstreamSessions::default();
@@ -150,7 +154,7 @@ mod tests {
         let first_state = "first-state";
         let sessions = sessions.add(first_session, provider_a, first_state.into(), None);
 
-        let now = now + SignedDuration::from_mins(5);
+        let now = now + SignedDuration::minutes(5);
 
         let second_session = pasion_data::new_id(now, &mut rng);
         let second_state = "second-state";
@@ -169,7 +173,7 @@ mod tests {
         assert!(sessions.find_session(provider_a, second_state).is_err());
 
         // Make the first session expire
-        let now = now + SignedDuration::from_mins(6);
+        let now = now + SignedDuration::minutes(6);
         let sessions = sessions.expire(now);
         assert!(sessions.find_session(provider_a, first_state).is_err());
         assert_eq!(

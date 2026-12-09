@@ -1,8 +1,6 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{
     Clock, Page, Pagination, UpstreamOAuthProvider, UpstreamOAuthProviderClaimsImports, new_id,
     pagination::{Node, PaginationDirection},
@@ -11,6 +9,7 @@ use pasion_data::{
     },
 };
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -45,10 +44,10 @@ struct ProviderLookup {
     id_token_signed_response_alg: String,
     fetch_userinfo: bool,
     userinfo_signed_response_alg: Option<String>,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    disabled_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    disabled_at: Option<OffsetDateTime>,
     claims_imports: Option<serde_json::Value>,
     jwks_uri_override: Option<String>,
     authorization_endpoint_override: Option<String>,
@@ -273,8 +272,8 @@ struct NewProvider {
     forward_login_hint: bool,
     ui_order: i32,
     on_backchannel_logout: Option<String>,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
     source: String,
 }
 
@@ -569,7 +568,7 @@ impl UpstreamOAuthProviderRepository for PgUpstreamOAuthProviderRepository<'_> {
                 upstream_oauth_providers::created_at,
                 upstream_oauth_providers::disabled_at,
             ))
-            .get_result::<(jiff_diesel::Timestamp, Option<jiff_diesel::Timestamp>)>(self.conn)
+            .get_result::<(time::OffsetDateTime, Option<time::OffsetDateTime>)>(self.conn)
             .await?;
 
         Ok(UpstreamOAuthProvider {
@@ -585,8 +584,8 @@ impl UpstreamOAuthProviderRepository for PgUpstreamOAuthProviderRepository<'_> {
             id_token_signed_response_alg: params.id_token_signed_response_alg,
             fetch_userinfo: params.fetch_userinfo,
             userinfo_signed_response_alg: params.userinfo_signed_response_alg,
-            created_at: created_at.to_jiff(),
-            disabled_at: disabled_at.map(jiff_diesel::Timestamp::to_jiff),
+            created_at,
+            disabled_at,
             claims_imports: params.claims_imports,
             authorization_endpoint_override: params.authorization_endpoint_override,
             token_endpoint_override: params.token_endpoint_override,
@@ -620,7 +619,7 @@ impl UpstreamOAuthProviderRepository for PgUpstreamOAuthProviderRepository<'_> {
         let rows_affected = diesel::update(
             upstream_oauth_providers::table.find(Uuid::from(upstream_oauth_provider.id)),
         )
-        .set(upstream_oauth_providers::disabled_at.eq(Some(disabled_at).to_diesel()))
+        .set(upstream_oauth_providers::disabled_at.eq(Some(disabled_at)))
         .execute(self.conn)
         .await?;
 
@@ -646,7 +645,7 @@ impl UpstreamOAuthProviderRepository for PgUpstreamOAuthProviderRepository<'_> {
         let rows_affected = diesel::update(
             upstream_oauth_providers::table.find(Uuid::from(upstream_oauth_provider.id)),
         )
-        .set(upstream_oauth_providers::disabled_at.eq(None::<Timestamp>.to_diesel()))
+        .set(upstream_oauth_providers::disabled_at.eq(None::<OffsetDateTime>))
         .execute(self.conn)
         .await?;
 

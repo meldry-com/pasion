@@ -354,9 +354,9 @@ pub async fn list_sessions(
 #[cfg(test)]
 mod tests {
     use hyper::{Request, StatusCode};
-    use jiff::SignedDuration;
     use oauth2_types::requests::GrantType;
     use pasion_data::{Clock as _, RepositoryAccess as _};
+    use time::Duration as SignedDuration;
     use ulid::Ulid;
 
     use crate::handlers::test_utils::{RequestBuilderExt, ResponseExt, TestState, setup};
@@ -466,7 +466,7 @@ mod tests {
         repo.save().await.unwrap();
 
         // Move the clock forward
-        state.clock.advance(SignedDuration::from_mins(1));
+        state.clock.advance(SignedDuration::minutes(1));
 
         let request = Request::post(format!(
             "/api/admin/v1/oauth2-sessions/{}/finish",

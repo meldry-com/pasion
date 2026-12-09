@@ -22,9 +22,9 @@ pub(super) struct AbandonedJobResult {
     #[diesel(sql_type = DieselUuid)]
     pub(super) started_by: Uuid,
     #[diesel(sql_type = Timestamptz)]
-    pub(super) started_at: jiff_diesel::Timestamp,
+    pub(super) started_at: time::OffsetDateTime,
     #[diesel(sql_type = Timestamptz)]
-    pub(super) worker_shutdown_at: jiff_diesel::Timestamp,
+    pub(super) worker_shutdown_at: time::OffsetDateTime,
 }
 
 #[derive(Debug, QueryableByName)]
@@ -32,7 +32,7 @@ pub(super) struct CleanupResult {
     #[diesel(sql_type = diesel::sql_types::BigInt)]
     pub(super) count: i64,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
-    pub(super) last_ts: Option<jiff_diesel::Timestamp>,
+    pub(super) last_ts: Option<time::OffsetDateTime>,
 }
 
 #[derive(Debug, QueryableByName)]
@@ -56,17 +56,17 @@ pub(super) struct ReservedDeliveryRow {
     #[diesel(sql_type = Nullable<Jsonb>)]
     pub(super) last_failure: Option<serde_json::Value>,
     #[diesel(sql_type = Timestamptz)]
-    pub(super) created_at: jiff_diesel::Timestamp,
+    pub(super) created_at: time::OffsetDateTime,
     #[diesel(sql_type = Nullable<Timestamptz>)]
-    pub(super) reserved_at: Option<jiff_diesel::Timestamp>,
+    pub(super) reserved_at: Option<time::OffsetDateTime>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
-    pub(super) sent_at: Option<jiff_diesel::Timestamp>,
+    pub(super) sent_at: Option<time::OffsetDateTime>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
-    pub(super) delivered_at: Option<jiff_diesel::Timestamp>,
+    pub(super) delivered_at: Option<time::OffsetDateTime>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
-    pub(super) failed_at: Option<jiff_diesel::Timestamp>,
+    pub(super) failed_at: Option<time::OffsetDateTime>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
-    pub(super) next_retry_at: Option<jiff_diesel::Timestamp>,
+    pub(super) next_retry_at: Option<time::OffsetDateTime>,
 }
 
 #[derive(Debug, QueryableByName)]
@@ -74,7 +74,7 @@ pub(super) struct ScheduleLookup {
     #[diesel(sql_type = Text)]
     pub(super) schedule_name: String,
     #[diesel(sql_type = Nullable<Timestamptz>)]
-    pub(super) last_scheduled_at: Option<jiff_diesel::Timestamp>,
+    pub(super) last_scheduled_at: Option<time::OffsetDateTime>,
     #[diesel(sql_type = Nullable<Bool>)]
     pub(super) last_scheduled_job_completed: Option<bool>,
 }
@@ -84,9 +84,9 @@ pub(super) struct ShutdownWorkerRow {
     #[diesel(sql_type = DieselUuid)]
     pub(super) id: Uuid,
     #[diesel(sql_type = Timestamptz)]
-    pub(super) last_seen_at: jiff_diesel::Timestamp,
+    pub(super) last_seen_at: time::OffsetDateTime,
     #[diesel(sql_type = Timestamptz)]
-    pub(super) shutdown_at: jiff_diesel::Timestamp,
+    pub(super) shutdown_at: time::OffsetDateTime,
 }
 
 #[derive(Debug, QueryableByName)]
@@ -94,9 +94,9 @@ pub(super) struct WorkerStateRow {
     #[diesel(sql_type = DieselUuid)]
     pub(super) id: Uuid,
     #[diesel(sql_type = Timestamptz)]
-    pub(super) registered_at: jiff_diesel::Timestamp,
+    pub(super) registered_at: time::OffsetDateTime,
     #[diesel(sql_type = Timestamptz)]
-    pub(super) last_seen_at: jiff_diesel::Timestamp,
+    pub(super) last_seen_at: time::OffsetDateTime,
     #[diesel(sql_type = Nullable<Timestamptz>)]
-    pub(super) shutdown_at: Option<jiff_diesel::Timestamp>,
+    pub(super) shutdown_at: Option<time::OffsetDateTime>,
 }

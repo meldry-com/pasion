@@ -381,13 +381,13 @@ fn map_service_error(error: crate::services::user_admin::UserAdminServiceError) 
 mod tests {
     use hyper::{Request, StatusCode};
     use insta::assert_json_snapshot;
-    use jiff::SignedDuration;
     use pasion_data::{
         RepositoryAccess,
         user::{UserEmailRepository, UserRepository},
     };
     use rand_chacha::ChaChaRng;
     use rand_core::SeedableRng;
+    use time::Duration as SignedDuration;
     use ulid::Ulid;
 
     use crate::handlers::test_utils::{
@@ -1017,9 +1017,7 @@ mod tests {
         let pool = pasion_data::test_utils::setup_test_pool().await;
         let mut state = TestState::from_pool(pool.clone()).await.unwrap();
         let unique = unique_test_nonce();
-        state
-            .clock
-            .advance(SignedDuration::from_secs(unique as i64));
+        state.clock.advance(SignedDuration::seconds(unique as i64));
         let token = state.token_with_scope("urn:pasion:admin").await;
         let mut rng = ChaChaRng::seed_from_u64(unique);
         let mut repo = state.repository().await.unwrap();

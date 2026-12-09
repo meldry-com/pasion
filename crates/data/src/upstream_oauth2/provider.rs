@@ -354,8 +354,10 @@ pub struct UpstreamOAuthProvider {
     pub id_token_signed_response_alg: JsonWebSignatureAlg,
     /// Pasion-original: response mode for the authorization request
     pub response_mode: Option<ResponseMode>,
-    pub created_at: jiff::Timestamp,
-    pub disabled_at: Option<jiff::Timestamp>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: time::OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub disabled_at: Option<time::OffsetDateTime>,
     pub claims_imports: ClaimsImports,
     pub additional_authorization_parameters: Vec<(String, String)>,
     /// Pasion-original: whether to forward the `login_hint` parameter

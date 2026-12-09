@@ -247,7 +247,6 @@ fn map_user_profile_error(error: UserProfileServiceError) -> RouteError {
 #[cfg(test)]
 mod tests {
     use hyper::{Request, StatusCode};
-    use jiff::SignedDuration;
     use pasion_data::{
         RepositoryAccess,
         user::{BrowserSessionRepository, UserRepository},
@@ -255,6 +254,7 @@ mod tests {
     use pasion_matrix::{HomeserverAdmin, ProvisionRequest};
     use rand_chacha::ChaChaRng;
     use rand_core::SeedableRng;
+    use time::Duration as SignedDuration;
     use ulid::Ulid;
 
     use crate::{
@@ -270,9 +270,7 @@ mod tests {
         let pool = pasion_data::test_utils::setup_test_pool().await;
         let state = TestState::from_pool(pool.clone()).await.unwrap();
         let unique = unique_test_nonce();
-        state
-            .clock
-            .advance(SignedDuration::from_secs(unique as i64));
+        state.clock.advance(SignedDuration::seconds(unique as i64));
         let mut rng = ChaChaRng::seed_from_u64(unique);
         let mut repo = state.repository().await.unwrap();
         let username = format!("alice{}", Ulid::generate().to_string().to_lowercase());

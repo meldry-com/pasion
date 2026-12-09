@@ -3,8 +3,6 @@ use std::net::IpAddr;
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{
     Authentication, AuthenticationMethod, BrowserSession, Clock, Page, Pagination, Password,
     UpstreamOAuthAuthorizationSession, User, new_id,
@@ -12,6 +10,7 @@ use pasion_data::{
     user::{BrowserSessionFilter, BrowserSessionRepository},
 };
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -43,13 +42,13 @@ impl<'c> PgBrowserSessionRepository<'c> {
 struct UserSessionRow {
     id: Uuid,
     user_id: Uuid,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    finished_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    finished_at: Option<OffsetDateTime>,
     user_agent: Option<String>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    last_active_at: Option<Timestamp>,
+
+    last_active_at: Option<OffsetDateTime>,
     last_active_ip: Option<ipnetwork::IpNetwork>,
 }
 
@@ -110,8 +109,8 @@ impl From<SessionLookup> for BrowserSession {
 #[diesel(table_name = user_session_authentications)]
 struct AuthenticationLookup {
     id: Uuid,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
     user_password_id: Option<Uuid>,
     upstream_oauth_authorization_session_id: Option<Uuid>,
 }
@@ -151,8 +150,8 @@ impl TryFrom<AuthenticationLookup> for Authentication {
 struct NewUserSession {
     id: Uuid,
     user_id: Uuid,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
     user_agent: Option<String>,
 }
 
@@ -162,8 +161,8 @@ struct NewUserSession {
 struct NewSessionAuthenticationPassword {
     id: Uuid,
     user_session_id: Uuid,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
     user_password_id: Option<Uuid>,
 }
 
@@ -173,8 +172,8 @@ struct NewSessionAuthenticationPassword {
 struct NewSessionAuthenticationUpstream {
     id: Uuid,
     user_session_id: Uuid,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
     upstream_oauth_authorization_session_id: Option<Uuid>,
 }
 
@@ -194,10 +193,10 @@ macro_rules! apply_session_filter {
             }
         }
         if let Some(last_active_after) = $filter.last_active_after() {
-            q = q.filter(user_sessions::last_active_at.gt(last_active_after.to_diesel()));
+            q = q.filter(user_sessions::last_active_at.gt(last_active_after));
         }
         if let Some(last_active_before) = $filter.last_active_before() {
-            q = q.filter(user_sessions::last_active_at.lt(last_active_before.to_diesel()));
+            q = q.filter(user_sessions::last_active_at.lt(last_active_before));
         }
         if let Some(upstream_filter) = $filter.authenticated_by_upstream_sessions() {
             let mut sub = user_session_authentications::table
@@ -340,7 +339,7 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
         let rows_affected = diesel::update(
             user_sessions::table.filter(user_sessions::id.eq(Uuid::from(user_session.id))),
         )
-        .set(user_sessions::finished_at.eq(Some(finished_at).to_diesel()))
+        .set(user_sessions::finished_at.eq(Some(finished_at)))
         .execute(self.conn)
         .await?;
 
@@ -363,7 +362,7 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
         let update = apply_session_filter!(update, filter);
 
         let rows_affected = update
-            .set(user_sessions::finished_at.eq(Some(finished_at).to_diesel()))
+            .set(user_sessions::finished_at.eq(Some(finished_at)))
             .execute(self.conn)
             .await?;
 
@@ -572,7 +571,7 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
     #[tracing::instrument(name = "db.browser_session.record_batch_activity", skip_all, err)]
     async fn record_batch_activity(
         &mut self,
-        mut activities: Vec<(Ulid, Timestamp, Option<IpAddr>)>,
+        mut activities: Vec<(Ulid, OffsetDateTime, Option<IpAddr>)>,
     ) -> Result<(), Self::Error> {
         // Sort the activity by ID, so that when batching the updates, Postgres
         // locks the rows in a stable order, preventing deadlocks
@@ -583,7 +582,7 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
 
         for (id, last_activity, ip) in activities {
             ids.push(Uuid::from(id));
-            last_activities.push(last_activity.to_diesel());
+            last_activities.push(last_activity);
             ips.push(ip.map(ipnetwork::IpNetwork::from));
         }
 
@@ -627,10 +626,10 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
     )]
     async fn cleanup_finished(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
         let res: CleanupResult = diesel::sql_query(
             r"
                 WITH
@@ -661,16 +660,13 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
                 SELECT COUNT(*) AS count, MAX(finished_at) AS last_ts FROM deleted_sessions
             ",
         )
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since.to_diesel())
-        .bind::<diesel::sql_types::Timestamptz, _>(until.to_diesel())
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since)
+        .bind::<diesel::sql_types::Timestamptz, _>(until)
         .bind::<diesel::sql_types::BigInt, _>(i64::try_from(limit).unwrap_or(i64::MAX))
         .get_result(self.conn)
         .await?;
 
-        Ok((
-            res.count.try_into().unwrap_or(usize::MAX),
-            res.last_ts.map(jiff_diesel::Timestamp::to_jiff),
-        ))
+        Ok((res.count.try_into().unwrap_or(usize::MAX), res.last_ts))
     }
 
     #[tracing::instrument(
@@ -685,10 +681,10 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
     )]
     async fn cleanup_inactive_ips(
         &mut self,
-        since: Option<Timestamp>,
-        threshold: Timestamp,
+        since: Option<OffsetDateTime>,
+        threshold: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
         let res: CleanupResult = diesel::sql_query(
             r"
                 WITH to_update AS (
@@ -712,15 +708,12 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
                 SELECT COUNT(*) AS count, MAX(last_active_at) AS last_ts FROM updated
             ",
         )
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since.to_diesel())
-        .bind::<diesel::sql_types::Timestamptz, _>(threshold.to_diesel())
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since)
+        .bind::<diesel::sql_types::Timestamptz, _>(threshold)
         .bind::<diesel::sql_types::BigInt, _>(i64::try_from(limit).unwrap_or(i64::MAX))
         .get_result(self.conn)
         .await?;
 
-        Ok((
-            res.count.try_into().unwrap_or(usize::MAX),
-            res.last_ts.map(jiff_diesel::Timestamp::to_jiff),
-        ))
+        Ok((res.count.try_into().unwrap_or(usize::MAX), res.last_ts))
     }
 }

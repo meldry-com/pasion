@@ -4,8 +4,6 @@ use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 use ipnetwork::IpNetwork;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use oauth2_types::scope::{Scope, ScopeToken};
 use pasion_data::{
     BrowserSession, Client, Clock, Page, Pagination, Session, SessionState, User, new_id,
@@ -13,6 +11,7 @@ use pasion_data::{
     pagination::{Node, PaginationDirection},
 };
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -44,13 +43,13 @@ struct OAuthSessionLookup {
     user_session_id: Option<Uuid>,
     oauth2_client_id: Uuid,
     scope_list: Vec<String>,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    finished_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    finished_at: Option<OffsetDateTime>,
     user_agent: Option<String>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    last_active_at: Option<Timestamp>,
+
+    last_active_at: Option<OffsetDateTime>,
     last_active_ip: Option<IpNetwork>,
     human_name: Option<String>,
 }
@@ -108,8 +107,8 @@ struct NewOAuthSession {
     user_session_id: Option<Uuid>,
     oauth2_client_id: Uuid,
     scope_list: Vec<String>,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 /// Macro to apply the common [`OAuth2SessionFilter`] conditions to a diesel
@@ -170,13 +169,11 @@ macro_rules! apply_session_filter {
             }
 
             if let Some(last_active_before) = browser_session_filter.last_active_before() {
-                subquery = subquery
-                    .filter(user_sessions::last_active_at.lt(last_active_before.to_diesel()));
+                subquery = subquery.filter(user_sessions::last_active_at.lt(last_active_before));
             }
 
             if let Some(last_active_after) = browser_session_filter.last_active_after() {
-                subquery = subquery
-                    .filter(user_sessions::last_active_at.gt(last_active_after.to_diesel()));
+                subquery = subquery.filter(user_sessions::last_active_at.gt(last_active_after));
             }
 
             q = q.filter(oauth2_sessions::user_session_id.eq_any(subquery));
@@ -204,11 +201,11 @@ macro_rules! apply_session_filter {
         }
 
         if let Some(last_active_after) = $filter.last_active_after() {
-            q = q.filter(oauth2_sessions::last_active_at.gt(last_active_after.to_diesel()));
+            q = q.filter(oauth2_sessions::last_active_at.gt(last_active_after));
         }
 
         if let Some(last_active_before) = $filter.last_active_before() {
-            q = q.filter(oauth2_sessions::last_active_at.lt(last_active_before.to_diesel()));
+            q = q.filter(oauth2_sessions::last_active_at.lt(last_active_before));
         }
 
         q
@@ -312,7 +309,7 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
 
         let rows_affected =
             diesel::update(oauth2_sessions::table.filter(oauth2_sessions::id.eq_any(filtered_ids)))
-                .set(oauth2_sessions::finished_at.eq(Some(finished_at).to_diesel()))
+                .set(oauth2_sessions::finished_at.eq(Some(finished_at)))
                 .execute(self.conn)
                 .await?;
 
@@ -336,7 +333,7 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
     ) -> Result<Session, Self::Error> {
         let finished_at = clock.now();
         let rows_affected = diesel::update(oauth2_sessions::table.find(Uuid::from(session.id)))
-            .set(oauth2_sessions::finished_at.eq(Some(finished_at).to_diesel()))
+            .set(oauth2_sessions::finished_at.eq(Some(finished_at)))
             .execute(self.conn)
             .await?;
 
@@ -402,7 +399,7 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
     #[tracing::instrument(name = "db.oauth2_session.record_batch_activity", skip_all, err)]
     async fn record_batch_activity(
         &mut self,
-        mut activities: Vec<(Ulid, Timestamp, Option<IpAddr>)>,
+        mut activities: Vec<(Ulid, OffsetDateTime, Option<IpAddr>)>,
     ) -> Result<(), Self::Error> {
         // Sort the activity by ID, so that when batching the updates, Postgres
         // locks the rows in a stable order, preventing deadlocks
@@ -413,7 +410,7 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
 
         for (id, last_activity, ip) in activities {
             ids.push(Uuid::from(id));
-            last_activities.push(last_activity.to_diesel());
+            last_activities.push(last_activity);
             ips.push(ip.map(IpNetwork::from));
         }
 
@@ -511,10 +508,10 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
     )]
     async fn cleanup_finished(
         &mut self,
-        since: Option<Timestamp>,
-        until: Timestamp,
+        since: Option<OffsetDateTime>,
+        until: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
         let res: CleanupResult = diesel::sql_query(
             r"
                 WITH
@@ -544,16 +541,13 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
                 SELECT COUNT(*) as count, MAX(finished_at) as last_ts FROM deleted_sessions
             ",
         )
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since.to_diesel())
-        .bind::<diesel::sql_types::Timestamptz, _>(until.to_diesel())
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since)
+        .bind::<diesel::sql_types::Timestamptz, _>(until)
         .bind::<diesel::sql_types::BigInt, _>(i64::try_from(limit).unwrap_or(i64::MAX))
         .get_result(self.conn)
         .await?;
 
-        Ok((
-            res.count.try_into().unwrap_or(usize::MAX),
-            res.last_ts.map(jiff_diesel::Timestamp::to_jiff),
-        ))
+        Ok((res.count.try_into().unwrap_or(usize::MAX), res.last_ts))
     }
 
     #[tracing::instrument(
@@ -568,10 +562,10 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
     )]
     async fn cleanup_inactive_ips(
         &mut self,
-        since: Option<Timestamp>,
-        threshold: Timestamp,
+        since: Option<OffsetDateTime>,
+        threshold: OffsetDateTime,
         limit: usize,
-    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
+    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
         let res: CleanupResult = diesel::sql_query(
             r"
                 WITH to_update AS (
@@ -595,15 +589,12 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
                 SELECT COUNT(*) AS count, MAX(last_active_at) AS last_ts FROM updated
             ",
         )
-        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since.to_diesel())
-        .bind::<diesel::sql_types::Timestamptz, _>(threshold.to_diesel())
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(since)
+        .bind::<diesel::sql_types::Timestamptz, _>(threshold)
         .bind::<diesel::sql_types::BigInt, _>(i64::try_from(limit).unwrap_or(i64::MAX))
         .get_result(self.conn)
         .await?;
 
-        Ok((
-            res.count.try_into().unwrap_or(usize::MAX),
-            res.last_ts.map(jiff_diesel::Timestamp::to_jiff),
-        ))
+        Ok((res.count.try_into().unwrap_or(usize::MAX), res.last_ts))
     }
 }

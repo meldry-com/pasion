@@ -30,23 +30,25 @@ pub fn use_redirect_url(when: bool, to: String) {
     reason = "relative browser display must compare with the viewer's current wall clock"
 )]
 pub fn format_last_active(datetime: &str) -> String {
-    if let Ok(dt) = datetime.parse::<jiff::Timestamp>() {
-        let now = jiff::Timestamp::now();
-        let duration = now.duration_since(dt);
+    if let Ok(dt) =
+        time::OffsetDateTime::parse(datetime, &time::format_description::well_known::Rfc3339)
+    {
+        let now = time::OffsetDateTime::now_utc();
+        let duration = now - dt;
 
-        if duration.as_mins() < 3 {
+        if duration.whole_minutes() < 3 {
             return "Active now".to_owned();
         }
-        if duration.as_hours() < 1 {
-            let mins = duration.as_mins();
+        if duration.whole_hours() < 1 {
+            let mins = duration.whole_minutes();
             return format!("{mins} minutes ago");
         }
-        if duration.as_hours() < 24 {
-            let hours = duration.as_hours();
+        if duration.whole_hours() < 24 {
+            let hours = duration.whole_hours();
             return format!("{hours} hours ago");
         }
-        if (duration.as_hours() / 24) < 90 {
-            let days = duration.as_hours() / 24;
+        if (duration.whole_days()) < 90 {
+            let days = duration.whole_days();
             return format!("{days} days ago");
         }
         return "Inactive for 90+ days".to_owned();
@@ -56,15 +58,14 @@ pub fn format_last_active(datetime: &str) -> String {
 
 /// Format a datetime string to a readable date.
 pub fn format_date(datetime: &str) -> String {
-    if let Ok(pieces) = jiff::fmt::temporal::Pieces::parse(datetime)
-        && let Some(time) = pieces.time()
-        && pieces.offset().is_some()
-    {
-        return pieces
-            .date()
-            .to_datetime(time)
-            .strftime("%b %d, %Y %H:%M")
-            .to_string();
-    }
-    datetime.to_owned()
+    let Ok(timestamp) =
+        time::OffsetDateTime::parse(datetime, &time::format_description::well_known::Rfc3339)
+    else {
+        return datetime.to_owned();
+    };
+    timestamp
+        .format(time::macros::format_description!(
+            "[month repr:short] [day], [year] [hour]:[minute]"
+        ))
+        .unwrap_or_else(|_| datetime.to_owned())
 }

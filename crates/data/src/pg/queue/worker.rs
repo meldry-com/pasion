@@ -7,13 +7,12 @@ use diesel::{
     sql_types::{Timestamptz, Uuid as DieselUuid},
 };
 use diesel_async::RunQueryDsl;
-use jiff::{SignedDuration, Timestamp};
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{
     Clock, new_id,
     queue::{QueueWorkerRepository, ShutdownWorker, Worker},
 };
 use rand_core::RngCore;
+use time::{Duration as SignedDuration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::{
@@ -41,18 +40,18 @@ impl<'c> PgQueueWorkerRepository<'c> {
 #[diesel(table_name = queue_workers)]
 struct NewWorker {
     id: Uuid,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    registered_at: Timestamp,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    last_seen_at: Timestamp,
+
+    registered_at: OffsetDateTime,
+
+    last_seen_at: OffsetDateTime,
 }
 
 impl From<ShutdownWorkerRow> for ShutdownWorker {
     fn from(value: ShutdownWorkerRow) -> Self {
         Self {
             id: value.id.into(),
-            last_seen_at: value.last_seen_at.to_jiff(),
-            shutdown_at: value.shutdown_at.to_jiff(),
+            last_seen_at: value.last_seen_at,
+            shutdown_at: value.shutdown_at,
         }
     }
 }
@@ -80,15 +79,14 @@ impl PgQueueWorkerRepository<'_> {
     async fn log_worker_state(&mut self, worker: &Worker, reason: &str) {
         match self.load_worker_state(worker).await {
             Ok(Some(state)) => {
-                let shutdown_at = state.shutdown_at.map_or_else(
-                    || "null".to_owned(),
-                    |ts| crate::clock::format_rfc3339(ts.to_jiff()),
-                );
+                let shutdown_at = state
+                    .shutdown_at
+                    .map_or_else(|| "null".to_owned(), crate::clock::format_rfc3339);
                 tracing::error!(
                     worker.id = %worker.id,
                     stored_worker.id = %state.id,
-                    worker.registered_at = %state.registered_at.to_jiff(),
-                    worker.last_seen_at = %state.last_seen_at.to_jiff(),
+                    worker.registered_at = %state.registered_at,
+                    worker.last_seen_at = %state.last_seen_at,
                     worker.shutdown_at = %shutdown_at,
                     "{}", reason
                 );
@@ -164,7 +162,7 @@ impl QueueWorkerRepository for PgQueueWorkerRepository<'_> {
                 .filter(queue_workers::id.eq(Uuid::from(worker.id)))
                 .filter(queue_workers::shutdown_at.is_null()),
         )
-        .set(queue_workers::last_seen_at.eq(now.to_diesel()))
+        .set(queue_workers::last_seen_at.eq(now))
         .execute(self.conn)
         .await?;
 
@@ -194,7 +192,7 @@ impl QueueWorkerRepository for PgQueueWorkerRepository<'_> {
         let rows_affected = diesel::update(
             queue_workers::table.filter(queue_workers::id.eq(Uuid::from(worker.id))),
         )
-        .set(queue_workers::shutdown_at.eq(Some(now).to_diesel()))
+        .set(queue_workers::shutdown_at.eq(Some(now)))
         .execute(self.conn)
         .await?;
 
@@ -237,8 +235,8 @@ impl QueueWorkerRepository for PgQueueWorkerRepository<'_> {
                 RETURNING id, last_seen_at, shutdown_at
             ",
         )
-        .bind::<Timestamptz, _>(now.to_diesel())
-        .bind::<Timestamptz, _>(cutoff.to_diesel())
+        .bind::<Timestamptz, _>(now)
+        .bind::<Timestamptz, _>(cutoff)
         .get_results::<ShutdownWorkerRow>(self.conn)
         .await?;
 
@@ -290,7 +288,7 @@ impl QueueWorkerRepository for PgQueueWorkerRepository<'_> {
                 WHERE queue_leader.queue_worker_id = $2
             ",
         )
-        .bind::<Timestamptz, _>(now.to_diesel())
+        .bind::<Timestamptz, _>(now)
         .bind::<DieselUuid, _>(Uuid::from(worker.id))
         .execute(self.conn)
         .await

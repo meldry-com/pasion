@@ -486,7 +486,10 @@ async fn handle_post(req: &mut Request, depot: &Depot) -> Result<RouteResponse, 
         client_id: client.client_id.clone(),
         client_secret,
         // XXX: we should have a `created_at` field on the clients
-        client_id_issued_at: jiff::Timestamp::try_from(client.id.datetime()).ok(),
+        client_id_issued_at: time::OffsetDateTime::from_unix_timestamp_nanos(
+            i128::from(client.id.timestamp_ms()) * 1_000_000,
+        )
+        .ok(),
         client_secret_expires_at: None,
     };
 

@@ -1,10 +1,9 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{Clock, User, UserTotpConfig, new_id, user::UserTotpRepository};
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -32,10 +31,10 @@ struct UserTotpLookup {
     algorithm: String,
     digits: i32,
     period: i32,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    confirmed_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    confirmed_at: Option<OffsetDateTime>,
+
+    created_at: OffsetDateTime,
 }
 
 #[derive(Insertable)]
@@ -47,8 +46,8 @@ struct NewUserTotpConfig {
     algorithm: String,
     digits: i32,
     period: i32,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 #[async_trait]
@@ -150,7 +149,7 @@ impl UserTotpRepository for PgUserTotpRepository<'_> {
         let confirmed_at = clock.now();
 
         let rows_affected = diesel::update(user_totp_configs::table.find(Uuid::from(config.id)))
-            .set(user_totp_configs::confirmed_at.eq(Some(confirmed_at).to_diesel()))
+            .set(user_totp_configs::confirmed_at.eq(Some(confirmed_at)))
             .execute(self.conn)
             .await?;
 

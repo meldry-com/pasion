@@ -1,9 +1,9 @@
 use std::num::NonZeroU64;
 
-use jiff::SignedDuration;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, de::Error as _};
 use serde_with::serde_as;
+use time::Duration as SignedDuration;
 
 use crate::ConfigurationSection;
 
@@ -11,7 +11,7 @@ use crate::ConfigurationSection;
 const ACCESS_TOKEN_TTL_MICROS: i64 = 5 * 60 * 1_000_000;
 
 fn default_access_token_ttl() -> SignedDuration {
-    SignedDuration::from_micros(ACCESS_TOKEN_TTL_MICROS)
+    SignedDuration::microseconds(ACCESS_TOKEN_TTL_MICROS)
 }
 
 fn access_token_ttl_is_default(ttl: &SignedDuration) -> bool {

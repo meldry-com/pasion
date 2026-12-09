@@ -1,6 +1,6 @@
 use diesel_async::RunQueryDsl as _;
-use jiff::SignedDuration;
 use pasion_data::{PgRepository, RepositoryAccess, queue::Worker};
+use time::Duration as SignedDuration;
 use tokio_util::sync::CancellationToken;
 
 use super::{
@@ -32,7 +32,7 @@ fn jobs_to_fetch_capacity(running_jobs: usize) -> usize {
 
 pub(super) async fn register_worker(
     state: &State,
-) -> Result<(Worker, jiff::Timestamp), QueueRunnerError> {
+) -> Result<(Worker, time::OffsetDateTime), QueueRunnerError> {
     let mut rng = state.rng();
     let clock = state.clock();
 
@@ -81,30 +81,30 @@ pub(super) async fn shutdown_worker(
 pub(super) async fn tick_worker(
     state: &State,
     registration: &Worker,
-    last_heartbeat: &mut jiff::Timestamp,
+    last_heartbeat: &mut time::OffsetDateTime,
     tracker: &mut JobTracker,
     cancellation_token: &CancellationToken,
 ) -> Result<bool, QueueRunnerError> {
     let clock = state.clock();
     let mut rng = state.rng();
     let now = clock.now();
-    let heartbeat_age = now.duration_since(*last_heartbeat);
+    let heartbeat_age = now - *last_heartbeat;
 
     let mut repo = begin_queue_transaction(state.pool()).await?;
 
-    if heartbeat_age >= SignedDuration::from_secs(90) {
+    if heartbeat_age >= SignedDuration::seconds(90) {
         tracing::warn!(
             worker.id = %registration.id,
-            heartbeat.age_secs = heartbeat_age.as_secs(),
+            heartbeat.age_secs = heartbeat_age.whole_seconds(),
             running_jobs = tracker.running_jobs(),
             "Worker heartbeat is overdue"
         );
     }
 
-    if heartbeat_age >= SignedDuration::from_mins(1) {
+    if heartbeat_age >= SignedDuration::minutes(1) {
         tracing::info!(
             worker.id = %registration.id,
-            heartbeat.age_secs = heartbeat_age.as_secs(),
+            heartbeat.age_secs = heartbeat_age.whole_seconds(),
             running_jobs = tracker.running_jobs(),
             "Sending heartbeat"
         );
@@ -249,7 +249,7 @@ mod tests {
             .unwrap();
         assert!(
             repo.queue_job()
-                .retry(&mut rng, &clock, job.id, jiff::SignedDuration::ZERO)
+                .retry(&mut rng, &clock, job.id, time::Duration::ZERO)
                 .await
                 .is_err()
         );

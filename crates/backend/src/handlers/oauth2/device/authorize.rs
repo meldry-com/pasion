@@ -1,4 +1,3 @@
-use jiff::SignedDuration;
 use oauth2_types::{
     errors::{ClientError, ClientErrorCode},
     requests::{DeviceAuthorizationRequest, DeviceAuthorizationResponse, GrantType},
@@ -8,6 +7,7 @@ use pasion_data::oauth2::OAuth2DeviceCodeGrantParams;
 use rand::distr::{Alphanumeric, SampleString};
 use salvo::{Extractible, prelude::*};
 use thiserror::Error;
+use time::Duration as SignedDuration;
 use ulid::Ulid;
 
 use crate::{
@@ -171,7 +171,7 @@ async fn handle_post(
 
     oauth2_types::matrix_scope::validate_matrix_login_scope(&scope)?;
 
-    let expires_in = SignedDuration::from_mins(20);
+    let expires_in = SignedDuration::minutes(20);
 
     let ip_address = activity_tracker.ip();
 
@@ -205,7 +205,7 @@ async fn handle_post(
         verification_uri: url_builder.device_code_link(),
         verification_uri_complete: Some(url_builder.device_code_link_full(&device_code.user_code)),
         expires_in,
-        interval: Some(SignedDuration::from_secs(5)),
+        interval: Some(SignedDuration::seconds(5)),
     };
 
     Ok(response)

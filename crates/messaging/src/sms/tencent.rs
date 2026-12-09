@@ -41,8 +41,9 @@ impl TencentSmsTransport {
         let action = "SendSms";
         let version = "2021-01-11";
 
-        let timestamp = jiff::Timestamp::now().as_second();
-        let date = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
+        let now = time::OffsetDateTime::now_utc();
+        let timestamp = now.unix_timestamp();
+        let date = now.date().to_string();
 
         // Build JSON request body
         let payload = serde_json::json!({

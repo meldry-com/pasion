@@ -3,7 +3,6 @@
 use std::sync::LazyLock;
 
 use cookie::{Cookie, CookieJar as RawCookieJar, Key, SameSite};
-use jiff::{SignedDuration, Timestamp};
 use pasion_data::Clock;
 use salvo::{
     extract::{Extractible, Metadata},
@@ -11,6 +10,7 @@ use salvo::{
 };
 use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
+use time::{Duration as SignedDuration, OffsetDateTime};
 use ulid::Ulid;
 use url::Url;
 
@@ -109,7 +109,7 @@ impl CookieOption {
 /// behaviour stable across clock skew. Use [`ExpiresAt`](Self::ExpiresAt)
 /// when you want a hard cut-off resolved against an injected
 /// [`Clock`](pasion_data::Clock) — that variant accepts a
-/// `Timestamp` so callers can drive expiration from a `MockClock` in
+/// `OffsetDateTime` so callers can drive expiration from a `MockClock` in
 /// tests.
 #[derive(Debug, Clone, Copy)]
 pub enum CookieExpiration {
@@ -121,7 +121,7 @@ pub enum CookieExpiration {
     MaxAge(SignedDuration),
 
     /// Absolute `Expires` attribute (clock-injected by the caller).
-    ExpiresAt(Timestamp),
+    ExpiresAt(OffsetDateTime),
 }
 
 impl CookieExpiration {
@@ -131,8 +131,8 @@ impl CookieExpiration {
     /// the session and CSRF jars; takes `now` from an injected clock so
     /// `MockClock`-driven tests can age out the cookie deterministically.
     #[must_use]
-    pub fn permanent_at(now: Timestamp) -> Self {
-        Self::ExpiresAt(now + SignedDuration::from_hours(24 * 365 * 10))
+    pub fn permanent_at(now: OffsetDateTime) -> Self {
+        Self::ExpiresAt(now + SignedDuration::hours(24 * 365 * 10))
     }
 
     /// Long-lived cookie that lasts 10 years, expressed as a `Max-Age`
@@ -140,7 +140,7 @@ impl CookieExpiration {
     /// does not have a clock in scope (e.g. synchronous extension traits).
     #[must_use]
     pub fn permanent_max_age() -> Self {
-        Self::MaxAge(SignedDuration::from_hours(24 * 365 * 10))
+        Self::MaxAge(SignedDuration::hours(24 * 365 * 10))
     }
 }
 
@@ -179,13 +179,13 @@ impl CookieJar {
             CookieExpiration::MaxAge(duration) => {
                 // `time::Duration::seconds` accepts negatives but browsers
                 // treat any past-Max-Age as "expire now"; clamp explicitly.
-                let secs = duration.as_secs().max(0);
+                let secs = duration.whole_seconds().max(0);
                 cookie.set_max_age(time::Duration::seconds(secs));
             }
             CookieExpiration::ExpiresAt(when) => {
                 // `cookie::Cookie` uses `time::OffsetDateTime`; convert via
                 // whole Unix seconds for the HTTP expiration date.
-                if let Ok(odt) = time::OffsetDateTime::from_unix_timestamp(when.as_second()) {
+                if let Ok(odt) = time::OffsetDateTime::from_unix_timestamp(when.unix_timestamp()) {
                     cookie.set_expires(odt);
                 }
             }
@@ -278,17 +278,16 @@ impl CookieJar {
 
 /// Convenience helper used by [`TimedCookie`] implementations: returns true
 /// when the timestamp encoded in `id` is older than `max_age` relative to
-/// `now`. Malformed ULIDs (whose timestamp overflows `i64`) are treated as
-/// expired.
+/// `now`. Malformed ULIDs (whose timestamp falls outside the supported range)
+/// are treated as expired.
 #[must_use]
-pub fn ulid_is_expired(id: Ulid, now: Timestamp, max_age: SignedDuration) -> bool {
-    let Ok(ts) = id.timestamp_ms().try_into() else {
+pub fn ulid_is_expired(id: Ulid, now: OffsetDateTime, max_age: SignedDuration) -> bool {
+    let Some(when) =
+        OffsetDateTime::from_unix_timestamp_nanos(i128::from(id.timestamp_ms()) * 1_000_000).ok()
+    else {
         return true;
     };
-    let Some(when) = Timestamp::from_millisecond(ts).ok() else {
-        return true;
-    };
-    now.duration_since(when) > max_age
+    (now - when) > max_age
 }
 
 /// Abstraction for encrypted "session list" cookies whose entries
@@ -306,7 +305,7 @@ pub trait TimedCookie: Sized + Default + Serialize + DeserializeOwned {
     ///
     /// Implementers decide how to derive a timestamp from each entry (usually
     /// via a ULID field, see [`ulid_is_expired`]).
-    fn expire(self, now: Timestamp) -> Self;
+    fn expire(self, now: OffsetDateTime) -> Self;
 
     /// Maximum wall-clock age for any entry in the cookie.
     fn max_age() -> SignedDuration;

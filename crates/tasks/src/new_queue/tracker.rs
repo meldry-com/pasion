@@ -155,7 +155,7 @@ impl JobTracker {
                             job.queue.name = %context.queue_name,
                             job.attempt = %context.attempt,
                             "Job failed, will retry in {}s",
-                            delay.as_secs()
+                            delay.whole_seconds()
                         );
                     }
 
@@ -339,7 +339,7 @@ impl JobTracker {
                             job.attempt = %context.attempt,
                             job.elapsed = format!("{elapsed}ms"),
                             "Job crashed, will retry in {}s",
-                            delay.as_secs()
+                            delay.whole_seconds()
                         );
 
                         self.job_processing_time.record(

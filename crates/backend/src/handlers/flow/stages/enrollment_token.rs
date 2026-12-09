@@ -61,7 +61,7 @@ pub async fn execute(
     };
 
     // Validate the token (not expired, not revoked, usage limit not exceeded).
-    let now = jiff::Timestamp::now();
+    let now = time::OffsetDateTime::now_utc();
     if !registration_token.is_valid(now) {
         return Ok(StageOutcome::Retry {
             errors: vec![StageValidationError {

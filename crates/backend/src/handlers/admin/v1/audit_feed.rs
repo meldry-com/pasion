@@ -42,7 +42,9 @@ pub struct AuditEntry {
 
     /// When the operation was performed.
     #[salvo(schema(value_type = String, format = "date-time"))]
-    pub created_at: jiff::Timestamp,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
+    pub created_at: time::OffsetDateTime,
 }
 
 /// Convert an [`AdminOperation`] enum variant into a human-readable

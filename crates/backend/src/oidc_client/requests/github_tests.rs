@@ -149,7 +149,7 @@ async fn full_github_exchange_against_mock_provider() {
             redirect_uri: Some("http://localhost/cb".into()),
             code_verifier: None,
         }),
-        jiff::Timestamp::now(),
+        time::OffsetDateTime::now_utc(),
         &mut rng,
     )
     .await

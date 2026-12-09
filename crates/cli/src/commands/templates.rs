@@ -66,7 +66,7 @@ impl Options {
 
         // ── Deterministic clock / RNG when stabilising ───────────────
         let now = if stabilise {
-            jiff::Timestamp::from_second(1_446_823_992).unwrap()
+            time::OffsetDateTime::from_unix_timestamp(1_446_823_992).unwrap()
         } else {
             SystemClock::default().now()
         };

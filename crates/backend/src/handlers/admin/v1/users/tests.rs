@@ -7,7 +7,6 @@
 //! Was the larger half of the original `admin/v1/users.rs`. The parent module
 //! includes this file as its `tests` module.
 use hyper::{Request, StatusCode};
-use jiff::SignedDuration;
 use pasion_data::{
     RepositoryAccess,
     user::{UserPasswordRepository, UserRepository},
@@ -15,6 +14,7 @@ use pasion_data::{
 use pasion_matrix::{HomeserverAdmin, ProvisionRequest};
 use rand_chacha::ChaChaRng;
 use rand_core::SeedableRng;
+use time::Duration as SignedDuration;
 use ulid::Ulid;
 use zeroize::Zeroizing;
 
@@ -608,9 +608,7 @@ async fn test_patch_user_profile_and_state() {
     let pool = pasion_data::test_utils::setup_test_pool().await;
     let mut state = TestState::from_pool(pool.clone()).await.unwrap();
     let unique = unique_test_nonce();
-    state
-        .clock
-        .advance(SignedDuration::from_secs(unique as i64));
+    state.clock.advance(SignedDuration::seconds(unique as i64));
     let token = state.token_with_scope("urn:pasion:admin").await;
     let username = format!("alice{}", Ulid::generate().to_string().to_lowercase());
     let mut rng = ChaChaRng::seed_from_u64(unique);
@@ -656,9 +654,7 @@ async fn test_patch_user_null_clears_field() {
     let pool = pasion_data::test_utils::setup_test_pool().await;
     let mut state = TestState::from_pool(pool.clone()).await.unwrap();
     let unique = unique_test_nonce();
-    state
-        .clock
-        .advance(SignedDuration::from_secs(unique as i64));
+    state.clock.advance(SignedDuration::seconds(unique as i64));
     let token = state.token_with_scope("urn:pasion:admin").await;
     let username = format!("alice{}", Ulid::generate().to_string().to_lowercase());
     let mut rng = ChaChaRng::seed_from_u64(unique);
@@ -725,9 +721,7 @@ async fn test_patch_user_reactivate() {
     let pool = pasion_data::test_utils::setup_test_pool().await;
     let mut state = TestState::from_pool(pool.clone()).await.unwrap();
     let unique = unique_test_nonce();
-    state
-        .clock
-        .advance(SignedDuration::from_secs(unique as i64));
+    state.clock.advance(SignedDuration::seconds(unique as i64));
     let token = state.token_with_scope("urn:pasion:admin").await;
     let username = format!("alice{}", Ulid::generate().to_string().to_lowercase());
     let mut rng = ChaChaRng::seed_from_u64(unique);

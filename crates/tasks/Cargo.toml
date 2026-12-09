@@ -37,8 +37,8 @@ opentelemetry.workspace = true
 opentelemetry-semantic-conventions.workspace = true
 
 # -- Scheduling & time -----------------------------------------------------
-jiff-cron.workspace = true
-jiff.workspace = true
+isochron.workspace = true
+time.workspace = true
 
 # -- Cryptography & identifiers -------------------------------------------
 rand.workspace = true

@@ -4,12 +4,11 @@ use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 use ipnetwork::IpNetwork;
-use jiff::{SignedDuration, Timestamp};
-use jiff_diesel::ToDiesel as _;
 use pasion_data::{
     Clock, UserEmail, UserRecoverySession, UserRecoveryTicket, new_id, user::UserRecoveryRepository,
 };
 use rand_core::RngCore;
+use time::{Duration as SignedDuration, OffsetDateTime};
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -39,10 +38,10 @@ struct UserRecoverySessionRow {
     user_agent: String,
     ip_address: Option<IpNetwork>,
     locale: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    consumed_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    consumed_at: Option<OffsetDateTime>,
 }
 
 impl From<UserRecoverySessionRow> for UserRecoverySession {
@@ -66,10 +65,10 @@ struct UserRecoveryTicketRow {
     user_recovery_session_id: Uuid,
     user_email_id: Uuid,
     ticket: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    expires_at: Timestamp,
+
+    created_at: OffsetDateTime,
+
+    expires_at: OffsetDateTime,
 }
 
 impl From<UserRecoveryTicketRow> for UserRecoveryTicket {
@@ -94,8 +93,8 @@ struct NewUserRecoverySession {
     user_agent: String,
     ip_address: Option<IpNetwork>,
     locale: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
+
+    created_at: OffsetDateTime,
 }
 
 /// Insertable row for creating a new recovery ticket
@@ -106,10 +105,10 @@ struct NewUserRecoveryTicket {
     user_recovery_session_id: Uuid,
     user_email_id: Uuid,
     ticket: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    expires_at: Timestamp,
+
+    created_at: OffsetDateTime,
+
+    expires_at: OffsetDateTime,
 }
 
 /// Helper struct for extracting UUID from raw SQL RETURNING clause
@@ -252,7 +251,7 @@ impl UserRecoveryRepository for PgUserRecoveryRepository<'_> {
         tracing::Span::current().record("user_recovery_ticket.id", tracing::field::display(id));
 
         // TODO: move that to a parameter
-        let expires_at = created_at + SignedDuration::from_mins(10);
+        let expires_at = created_at + SignedDuration::minutes(10);
 
         let new_ticket = NewUserRecoveryTicket {
             id: Uuid::from(id),
@@ -312,7 +311,7 @@ impl UserRecoveryRepository for PgUserRecoveryRepository<'_> {
                 .find(Uuid::from(user_recovery_session.id))
                 .filter(user_recovery_sessions::consumed_at.is_null()),
         )
-        .set(user_recovery_sessions::consumed_at.eq(Some(consumed_at).to_diesel()))
+        .set(user_recovery_sessions::consumed_at.eq(Some(consumed_at)))
         .execute(self.conn)
         .await?;
 
@@ -415,7 +414,7 @@ mod tests {
                     user_email_id: Ulid::from(1_u128),
                     ticket: "test".to_owned(),
                     created_at: clock.now(),
-                    expires_at: clock.now() + SignedDuration::from_mins(10),
+                    expires_at: clock.now() + SignedDuration::minutes(10),
                 };
                 let result = repo
                     .user_recovery()

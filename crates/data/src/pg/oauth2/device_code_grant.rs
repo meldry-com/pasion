@@ -2,14 +2,13 @@ use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 use ipnetwork::IpNetwork;
-use jiff::Timestamp;
-use jiff_diesel::ToDiesel as _;
 use oauth2_types::scope::Scope;
 use pasion_data::{
     BrowserSession, Clock, DeviceCodeGrant, DeviceCodeGrantState, Session, new_id,
     oauth2::{OAuth2DeviceCodeGrantParams, OAuth2DeviceCodeGrantRepository},
 };
 use rand_core::RngCore;
+use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -39,16 +38,16 @@ struct OAuth2DeviceGrantLookup {
     scope: String,
     device_code: String,
     user_code: String,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::Timestamp)]
-    expires_at: Timestamp,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    fulfilled_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    rejected_at: Option<Timestamp>,
-    #[diesel(deserialize_as = jiff_diesel::NullableTimestamp)]
-    exchanged_at: Option<Timestamp>,
+
+    created_at: OffsetDateTime,
+
+    expires_at: OffsetDateTime,
+
+    fulfilled_at: Option<OffsetDateTime>,
+
+    rejected_at: Option<OffsetDateTime>,
+
+    exchanged_at: Option<OffsetDateTime>,
     user_session_id: Option<Uuid>,
     oauth2_session_id: Option<Uuid>,
     ip_address: Option<IpNetwork>,
@@ -149,10 +148,10 @@ struct NewDeviceCodeGrant {
     scope: String,
     device_code: String,
     user_code: String,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    created_at: Timestamp,
-    #[diesel(serialize_as = jiff_diesel::Timestamp)]
-    expires_at: Timestamp,
+
+    created_at: OffsetDateTime,
+
+    expires_at: OffsetDateTime,
     ip_address: Option<IpNetwork>,
     user_agent: Option<String>,
 }
@@ -310,7 +309,7 @@ impl OAuth2DeviceCodeGrantRepository for PgOAuth2DeviceCodeGrantRepository<'_> {
         let rows_affected =
             diesel::update(oauth2_device_code_grant::table.find(Uuid::from(device_code_grant.id)))
                 .set((
-                    oauth2_device_code_grant::fulfilled_at.eq(Some(fulfilled_at).to_diesel()),
+                    oauth2_device_code_grant::fulfilled_at.eq(Some(fulfilled_at)),
                     oauth2_device_code_grant::user_session_id
                         .eq(Some(Uuid::from(browser_session.id))),
                 ))
@@ -347,7 +346,7 @@ impl OAuth2DeviceCodeGrantRepository for PgOAuth2DeviceCodeGrantRepository<'_> {
         let rows_affected =
             diesel::update(oauth2_device_code_grant::table.find(Uuid::from(device_code_grant.id)))
                 .set((
-                    oauth2_device_code_grant::rejected_at.eq(Some(fulfilled_at).to_diesel()),
+                    oauth2_device_code_grant::rejected_at.eq(Some(fulfilled_at)),
                     oauth2_device_code_grant::user_session_id
                         .eq(Some(Uuid::from(browser_session.id))),
                 ))
@@ -383,7 +382,7 @@ impl OAuth2DeviceCodeGrantRepository for PgOAuth2DeviceCodeGrantRepository<'_> {
         let rows_affected =
             diesel::update(oauth2_device_code_grant::table.find(Uuid::from(device_code_grant.id)))
                 .set((
-                    oauth2_device_code_grant::exchanged_at.eq(Some(exchanged_at).to_diesel()),
+                    oauth2_device_code_grant::exchanged_at.eq(Some(exchanged_at)),
                     oauth2_device_code_grant::oauth2_session_id.eq(Some(Uuid::from(session.id))),
                 ))
                 .execute(self.conn)

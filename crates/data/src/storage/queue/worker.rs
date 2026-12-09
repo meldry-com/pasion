@@ -1,9 +1,9 @@
 //! Repository to interact with workers in the job queue
 
 use async_trait::async_trait;
-use jiff::SignedDuration;
 use pasion_data::Clock;
 use rand_core::RngCore;
+use time::Duration as SignedDuration;
 use ulid::Ulid;
 
 use crate::repository_impl;
@@ -19,9 +19,9 @@ pub struct ShutdownWorker {
     /// The ID of the worker.
     pub id: Ulid,
     /// When the worker last sent a heartbeat.
-    pub last_seen_at: jiff::Timestamp,
+    pub last_seen_at: time::OffsetDateTime,
     /// When the worker was marked as shut down.
-    pub shutdown_at: jiff::Timestamp,
+    pub shutdown_at: time::OffsetDateTime,
 }
 
 /// A [`QueueWorkerRepository`] is used to schedule jobs to be executed by a
