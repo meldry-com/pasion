@@ -2087,7 +2087,11 @@ mod tests {
 
         assert_eq!(
             body["data"]["attributes"]["revoked_at"],
-            serde_json::json!(state.clock.now())
+            state
+                .clock
+                .now()
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap()
         );
     }
 
