@@ -4,7 +4,7 @@ use pasion_data::queue::{InsertableJob, Worker};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use crate::State;
+use crate::{QueueHealth, State};
 
 mod job_types;
 mod leader;
@@ -132,18 +132,8 @@ impl QueueWorker {
         self
     }
 
-    /// Run the worker until the cancellation token fires. Logs errors and
-    /// returns.
-    pub(crate) async fn run(mut self) {
-        if let Err(e) = self.run_inner().await {
-            tracing::error!(
-                error = &e as &dyn std::error::Error,
-                "Failed to run new queue"
-            );
-        }
-    }
-
-    async fn run_inner(&mut self) -> Result<(), QueueRunnerError> {
+    /// Run the worker until cancellation or a queue error.
+    pub(crate) async fn run(mut self, health: &QueueHealth) -> Result<(), QueueRunnerError> {
         self.setup_schedules().await?;
 
         loop {
@@ -152,6 +142,7 @@ impl QueueWorker {
             }
 
             self.run_loop().await?;
+            health.record_tick();
         }
 
         self.shutdown().await?;

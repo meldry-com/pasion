@@ -6,7 +6,7 @@ use figment::Figment;
 use itertools::Itertools;
 use pasion_backend::{lifecycle::LifecycleManager, listener::server::Server};
 use pasion_config::{AppConfig, ConfigurationSection};
-use tracing::{info, info_span, warn};
+use tracing::{info, warn};
 
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Parser, Debug, Default)]
@@ -31,7 +31,7 @@ pub(super) struct Options {
 
 impl Options {
     pub async fn run(self, figment: &Figment) -> anyhow::Result<ExitCode> {
-        let span = info_span!("cli.run.init").entered();
+        info!("Initializing server");
         let mut shutdown = LifecycleManager::new()?;
         let config = AppConfig::extract(figment).map_err(anyhow::Error::from_boxed)?;
         let listeners_config = config.http.listeners;
@@ -144,8 +144,6 @@ impl Options {
                 info!("{announcement}");
             }
         }
-
-        span.exit();
 
         shutdown
             .task_tracker()

@@ -40,6 +40,7 @@ pub struct PasionServer {
     state: AppState,
     shutdown: CancellationToken,
     tasks: TaskTracker,
+    queue_health: Option<pasion_tasks::QueueHealth>,
 }
 
 impl PasionServer {
@@ -174,7 +175,9 @@ impl PasionServer {
             homeserver_connection_from_config(&config.matrix, http_client.clone()).await?;
         let matrix_shared_secret = config.matrix.secret().await?;
 
-        if !options.no_worker {
+        let queue_health = if options.no_worker {
+            None
+        } else {
             let notifications = notification_center_from_config(
                 &config.email,
                 &config.sms,
@@ -192,21 +195,23 @@ impl PasionServer {
             }
             info!("Starting task worker");
             let database_url = database_url_from_config(&config.database)?;
-            pasion_tasks::init_and_run(
-                PgRepositoryFactory::new(pool.clone()),
-                database_url,
-                SystemClock::default(),
-                &notifications,
-                connector_registry
-                    .primary_homeserver()
-                    .context("matrix connector registry has no primary provider")?,
-                url_builder.clone(),
-                &site_config,
-                shutdown.clone(),
-                &tasks,
+            Some(
+                pasion_tasks::init_and_run(
+                    PgRepositoryFactory::new(pool.clone()),
+                    database_url,
+                    SystemClock::default(),
+                    &notifications,
+                    connector_registry
+                        .primary_homeserver()
+                        .context("matrix connector registry has no primary provider")?,
+                    url_builder.clone(),
+                    &site_config,
+                    shutdown.clone(),
+                    &tasks,
+                )
+                .await?,
             )
-            .await?;
-        }
+        };
 
         let listeners_config = config.http.listeners.clone();
 
@@ -290,6 +295,7 @@ impl PasionServer {
             state,
             shutdown,
             tasks,
+            queue_health,
         })
     }
 
@@ -297,6 +303,12 @@ impl PasionServer {
     #[must_use]
     pub fn state(&self) -> &AppState {
         &self.state
+    }
+
+    /// A handle to the embedded queue, if this server runs a worker.
+    #[must_use]
+    pub fn queue_health(&self) -> Option<pasion_tasks::QueueHealth> {
+        self.queue_health.clone()
     }
 
     /// Build routes scoped to this prefix, including all middleware.
