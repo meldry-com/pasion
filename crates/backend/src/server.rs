@@ -26,6 +26,7 @@ use salvo::{
     prelude::*,
     serve_static::StaticDir,
 };
+use tracing::Instrument;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::{
@@ -246,12 +247,43 @@ pub async fn tracing_middleware(
         }
     }
 
-    let _guard = span.enter();
-    ctrl.call_next(req, depot, res).await;
+    ctrl.call_next(req, depot, res)
+        .instrument(span.clone())
+        .await;
 
     let status_code = res.status_code.unwrap_or(StatusCode::OK);
     span.record(HTTP_RESPONSE_STATUS_CODE, status_code.as_u16());
     span.record("otel.status_code", "OK");
+}
+
+#[cfg(test)]
+mod tracing_middleware_tests {
+    use salvo::{Service, test::TestClient};
+
+    use super::*;
+
+    #[handler]
+    async fn yield_once() -> &'static str {
+        assert!(!tracing::Span::current().is_disabled());
+        tokio::task::yield_now().await;
+        assert!(!tracing::Span::current().is_disabled());
+        "ok"
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_suspended_request_does_not_leak_its_span_to_another_future() {
+        let _subscriber = tracing::subscriber::set_default(tracing_subscriber::Registry::default());
+        let service = Service::new(Router::new().hoop(tracing_middleware).get(yield_once));
+        let (response, ()) = tokio::join!(
+            biased;
+            TestClient::get("http://localhost/").send(&service),
+            async { assert!(tracing::Span::current().is_disabled()) },
+        );
+        assert_eq!(
+            response.status_code.unwrap_or(StatusCode::OK),
+            StatusCode::OK
+        );
+    }
 }
 
 /// Middleware for Sentry integration

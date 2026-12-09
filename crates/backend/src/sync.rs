@@ -13,7 +13,7 @@ use pasion_data::{
     upstream_oauth2::{UpstreamOAuthProviderFilter, UpstreamOAuthProviderParams},
 };
 use pasion_keystore::Encrypter;
-use tracing::{error, info, info_span, warn};
+use tracing::{error, info, warn};
 
 /// Generates a free conversion function mapping a `pasion_config` enum to the
 /// corresponding `pasion_data` enum.
@@ -197,7 +197,7 @@ pub async fn config_sync(
     );
 
     {
-        let _span = info_span!("cli.config.sync.providers").entered();
+        tracing::debug!("Synchronizing upstream providers");
         let config_ids = upstream_oauth2_config
             .providers
             .iter()
@@ -280,10 +280,11 @@ pub async fn config_sync(
                 continue;
             }
 
-            // Use the position in the config of the provider as position in the UI
+            // Use the position in the config of the provider as position in the
+            // UI
             let ui_order = index.try_into().unwrap_or(i32::MAX);
 
-            let _span = info_span!("provider", %provider.id).entered();
+            tracing::debug!(provider.id = %provider.id, "Reconciling upstream provider");
             if existing_enabled_ids.contains(&provider.id) {
                 info!(provider.id = %provider.id, "Updating provider");
             } else if existing_disabled.contains_key(&provider.id) {
@@ -299,10 +300,10 @@ pub async fn config_sync(
             let encrypted_client_secret = if let Some(client_secret) = provider.client_secret {
                 Some(encrypter.encrypt_to_string(client_secret.value().await?.as_bytes())?)
             } else if let Some(mut siwa) = provider.sign_in_with_apple.clone() {
-                // if private key file is defined and not private key (raw), we populate the
-                // private key to hold the content of the private key file.
-                // private key (raw) takes precedence so both can be defined
-                // without issues
+                // if private key file is defined and not private key (raw), we
+                // populate the private key to hold the content of the private
+                // key file. private key (raw) takes precedence so both can be
+                // defined without issues
                 if siwa.private_key.is_none()
                     && let Some(private_key_file) = siwa.private_key_file.take()
                 {
@@ -392,7 +393,7 @@ pub async fn config_sync(
     }
 
     {
-        let _span = info_span!("cli.config.sync.clients").entered();
+        tracing::debug!("Synchronizing OAuth clients");
         let config_ids = clients_config
             .iter()
             .map(|c| c.client_id)
@@ -425,7 +426,7 @@ pub async fn config_sync(
         }
 
         for client in clients_config {
-            let _span = info_span!("client", client.id = %client.client_id).entered();
+            tracing::debug!(client.id = %client.client_id, "Reconciling OAuth client");
             if existing_ids.contains(&client.client_id) {
                 info!(client.id = %client.client_id, "Updating client");
             } else {
