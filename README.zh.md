@@ -32,8 +32,10 @@ mv pasion /usr/local/bin/
 
 **Docker**
 
+可从 [Docker Hub](https://hub.docker.com/r/meldry/pasion) 或 GHCR（`ghcr.io/meldry-com/pasion`）拉取相同的 Linux amd64 和 arm64 镜像。
+
 ```bash
-docker pull ghcr.io/taidge/pasion:latest
+docker pull docker.io/meldry/pasion:latest
 ```
 
 **从源码编译**

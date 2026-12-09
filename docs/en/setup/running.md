@@ -48,6 +48,13 @@ A few configuration sections might still require some tweaking, including:
 
 ## Run the service
 
+Pull the same Linux amd64 and arm64 images from [Docker Hub](https://hub.docker.com/r/meldry/pasion) or GHCR (`ghcr.io/meldry-com/pasion`). For a stable release, use its version without the leading `v`. Use `main` for the main branch or `sha-<12-character commit SHA>` for a specific build. Both main builds and stable releases update `latest`.
+
+```sh
+docker pull docker.io/meldry/pasion:latest
+docker run --rm -v "$PWD/config.yaml:/config.yaml:ro" docker.io/meldry/pasion:latest server -c /config.yaml
+```
+
 Once the configuration is done, the service can be started with the [`pasion server`](../reference/cli/server.md) command:
 
 ```sh

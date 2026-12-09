@@ -39,33 +39,13 @@ This workflow has three meaningful inputs:
    - If it is not a pre-release, `v1.2.3-rc.0` will become `v1.2.3`, and `v1.2.3` will become `v1.2.4`.
  - Whether the release branch should be merged back into the main branch or not. In most cases, this should be enabled unless doing a release on a previous release branch.
 
-### [`build` workflow]
+### Container publication
 
-This workflow is automatically run in three conditions:
+The [release workflow](https://github.com/meldry-com/pasion/actions/workflows/release.yaml) builds Linux amd64 and arm64 images after the quality checks pass. Pull requests build and smoke-test the images locally on the runners. Pushes to `main`, `release/**` and `v*` tags publish multi-architecture images to `ghcr.io/meldry-com/pasion` and [Docker Hub](https://hub.docker.com/r/meldry/pasion).
 
- - When a `v*` tag is pushed
- - On the `main` branch
- - When a PR is tagged with the `Z-Build-Workflow` label (**note that this doesn't work on PRs from forks**)
+Configure the Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` for an account with push access to `meldry/pasion` on Docker Hub. If both secrets are absent, publication continues to GHCR and the workflow emits a warning. Configuring only one secret fails the build.
 
-In all cases, it will build and push a container image to ghcr.io and build binaries to GitHub Action assets.
-
-For `v*` tags:
-
- - It will push the container image with the `MAJOR`, `MAJOR.MINOR`, `MAJOR.MINOR.PATCH`, `sha-HASH`, and `latest` tags for stable releases.
- - It will push the container image with the `MAJOR.MINOR.PATCH-rc.N` and `sha-HASH` tags for pre-releases.
- - It will **draft** a release on GitHub, with generated changelogs, reference to the built container image, and pre-built binaries attached to the release.
-
-On the main branch:
-
- - It will push the container image with the `sha-HASH` and `main` tags.
- - It will update the [`unstable`](https://github.com/taidge/pasion/releases/tag/unstable) GitHub release with the built container image and pre-built binaries.
-
-When a PR is tagged with the `Z-Build-Workflow` label:
-
- - It will push the container image with the `sha-HASH` and `pr-NUMBER` tags.
- - It will comment on the PR with the built container image.
- - Pre-built binaries are available in the workflow artifacts.
-
+Every published build gets a `sha-<12-character commit SHA>` tag. Main builds also update `main` and `latest`. Stable version tags such as `v1.2.3` update `1.2.3`, `1.2`, `1` and `latest`. Pre-releases get the full version without the leading `v`. The workflow inspects every final Docker Hub tag for both architectures and runs the commit-tagged image with `--version` before drafting a tagged GitHub release.
 
 ## Changelog generation
 

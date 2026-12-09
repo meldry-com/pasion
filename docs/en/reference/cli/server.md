@@ -62,7 +62,7 @@ WantedBy=multi-user.target
 ```yaml
 services:
   pasion:
-    image: ghcr.io/taidge/pasion:latest
+    image: docker.io/meldry/pasion:latest
     command: server -c /config.yaml
     volumes:
       - ./config.yaml:/config.yaml:ro

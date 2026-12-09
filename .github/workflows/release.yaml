@@ -182,7 +182,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check Docker Hub credentials
-        if: github.event_name == 'pull_request' || steps.publish_ref.outputs.publish == 'true'
+        if: steps.publish_ref.outputs.publish == 'true'
         id: dockerhub
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -194,6 +194,7 @@ jobs:
             echo "Both DOCKERHUB_USERNAME and DOCKERHUB_TOKEN must be configured" >&2
             exit 1
           else
+            echo "::warning::Skipping Docker Hub publication because DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are absent. Publishing to GHCR only."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -332,6 +333,7 @@ jobs:
             echo "Both DOCKERHUB_USERNAME and DOCKERHUB_TOKEN must be configured" >&2
             exit 1
           else
+            echo "::warning::Skipping Docker Hub publication because DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are absent. Publishing to GHCR only."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -395,6 +397,26 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Verify published Docker Hub images
+        if: steps.publish_ref.outputs.publish == 'true' && steps.dockerhub.outputs.enabled == 'true'
+        env:
+          FINAL_SUFFIXES: ${{ needs.prepare-image-build.outputs.regular_suffixes }}
+          SOURCE_SUFFIX: ${{ needs.prepare-image-build.outputs.source_suffix }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r suffix; do
+            image="${DOCKERHUB_IMAGE}:${suffix}"
+            echo "Checking linux/amd64 and linux/arm64 in ${image}"
+            docker buildx imagetools inspect --raw "$image" | jq -e '
+              [.manifests[].platform | select(.os == "linux") | .architecture]
+              | contains(["amd64", "arm64"])
+            '
+          done <<< "$FINAL_SUFFIXES"
+
+          image="${DOCKERHUB_IMAGE}:${SOURCE_SUFFIX}"
+          docker pull "$image"
+          docker run --rm "$image" --version
+
       - name: Cosign the published image
         if: |
           steps.publish_ref.outputs.publish == 'true'
@@ -430,7 +452,8 @@ jobs:
           body: |
             ### Docker image
 
-            Release image:
+            Pull a published tag from the list below with `docker pull IMAGE:TAG`.
+            [Docker Hub repository](https://hub.docker.com/r/meldry/pasion)
 
             - Digest:
               ```

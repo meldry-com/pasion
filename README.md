@@ -53,8 +53,10 @@ mv pasion /usr/local/bin/
 
 **Docker**
 
+Pull the same Linux amd64 and arm64 images from [Docker Hub](https://hub.docker.com/r/meldry/pasion) or GHCR (`ghcr.io/meldry-com/pasion`).
+
 ```bash
-docker pull ghcr.io/taidge/pasion:latest
+docker pull docker.io/meldry/pasion:latest
 ```
 
 **From Source**

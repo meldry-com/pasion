@@ -63,10 +63,16 @@ WantedBy=multi-user.target
 
 ## Docker Compose 示例
 
+可从 [Docker Hub](https://hub.docker.com/r/meldry/pasion) 或 GHCR（`ghcr.io/meldry-com/pasion`）拉取相同的 Linux amd64 和 arm64 镜像。固定稳定版本时，使用去掉 `v` 前缀的版本号。跟随主分支可用 `main`，固定某次构建可用 `sha-<12 位提交 SHA>`。主分支构建和稳定版发布都会更新 `latest`。
+
+```sh
+docker pull docker.io/meldry/pasion:latest
+```
+
 ```yaml
 services:
   pasion:
-    image: ghcr.io/taidge/pasion:latest
+    image: docker.io/meldry/pasion:latest
     command: server -c /config.yaml
     volumes:
       - ./config.yaml:/config.yaml:ro

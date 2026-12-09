@@ -42,10 +42,13 @@ curl -sL "$URL" | tar xzC /path/to/mas
 
 ## Using the Docker image
 
-A pre-built Docker image is available here: [`ghcr.io/meldry-com/pasion:latest`](https://ghcr.io/meldry-com/pasion:latest)
+Pull the same Linux amd64 and arm64 images from [Docker Hub](https://hub.docker.com/r/meldry/pasion) or GHCR (`ghcr.io/meldry-com/pasion`).
 
-The `latest` tag is built using the latest release.
-The `main` tag is built from the `main` branch, and each commit on the `main` branch is also tagged with a stable `sha-<commit sha>` tag.
+```sh
+docker pull docker.io/meldry/pasion:latest
+```
+
+For a stable release, use its version without the leading `v`. Use `main` for the main branch or `sha-<12-character commit SHA>` for a specific build. Both main builds and stable releases update `latest`.
 
 The image can also be built from the source:
 
