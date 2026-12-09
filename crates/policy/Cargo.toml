@@ -1,5 +1,6 @@
 [package]
 name = "pasion-policy"
+description = "Authorization policy evaluation for Pasion"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

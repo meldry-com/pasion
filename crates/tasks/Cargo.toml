@@ -1,5 +1,6 @@
 [package]
 name = "pasion-tasks"
+description = "Background tasks for Pasion"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

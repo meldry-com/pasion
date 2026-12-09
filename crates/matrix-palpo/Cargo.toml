@@ -1,5 +1,6 @@
 [package]
 name = "pasion-matrix-palpo"
+description = "Palpo implementation of Pasion's Matrix integration"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

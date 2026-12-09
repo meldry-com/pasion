@@ -4904,26 +4904,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oauth2-types"
-version = "1.8.0"
-dependencies = [
- "assert_matches",
- "base64ct",
- "indexmap 2.14.2",
- "insta",
- "language-tags",
- "pasion-iana",
- "pasion-jose",
- "serde",
- "serde_json",
- "serde_with",
- "sha2 0.11.1",
- "thiserror 2.0.21",
- "time",
- "url",
-]
-
-[[package]]
 name = "objc2"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5611,7 +5591,6 @@ dependencies = [
  "mime",
  "minijinja",
  "minijinja-contrib",
- "oauth2-types",
  "opendal",
  "opentelemetry",
  "opentelemetry-http",
@@ -5633,6 +5612,7 @@ dependencies = [
  "pasion-matrix",
  "pasion-matrix-palpo",
  "pasion-messaging",
+ "pasion-oauth2-types",
  "pasion-policy",
  "pasion-tasks",
  "pasion-templates",
@@ -5731,11 +5711,11 @@ dependencies = [
  "ipnetwork",
  "language-tags",
  "lettre",
- "oauth2-types",
  "opentelemetry",
  "opentelemetry-semantic-conventions",
  "pasion-iana",
  "pasion-jose",
+ "pasion-oauth2-types",
  "rand 0.10.3",
  "rand_chacha 0.3.1",
  "rand_core 0.6.4",
@@ -5932,14 +5912,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "pasion-oauth2-types"
+version = "1.8.0"
+dependencies = [
+ "assert_matches",
+ "base64ct",
+ "indexmap 2.14.2",
+ "insta",
+ "language-tags",
+ "pasion-iana",
+ "pasion-jose",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+ "time",
+ "url",
+]
+
+[[package]]
 name = "pasion-policy"
 version = "1.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
  "cedar-policy",
- "oauth2-types",
  "pasion-data",
+ "pasion-oauth2-types",
  "reqwest 0.13.4",
  "rustls",
  "schemars 1.2.3",
@@ -5960,13 +5960,13 @@ dependencies = [
  "diesel",
  "diesel-async",
  "isochron",
- "oauth2-types",
  "opentelemetry",
  "opentelemetry-semantic-conventions",
  "pasion-data",
  "pasion-i18n",
  "pasion-matrix",
  "pasion-messaging",
+ "pasion-oauth2-types",
  "pasion-templates",
  "rand 0.10.3",
  "rand_chacha 0.3.1",
@@ -5994,10 +5994,10 @@ dependencies = [
  "http",
  "minijinja",
  "minijinja-contrib",
- "oauth2-types",
  "pasion-data",
  "pasion-i18n",
  "pasion-iana",
+ "pasion-oauth2-types",
  "pasion-policy",
  "rand 0.10.3",
  "rand_chacha 0.3.1",

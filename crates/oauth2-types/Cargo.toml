@@ -1,5 +1,5 @@
 [package]
-name = "oauth2-types"
+name = "pasion-oauth2-types"
 description = "OAuth 2.0 and OpenID Connect wire types for Pasion"
 version.workspace = true
 authors.workspace = true
@@ -8,6 +8,9 @@ license.workspace = true
 homepage.workspace = true
 repository.workspace = true
 publish.workspace = true
+
+[lib]
+name = "oauth2_types"
 
 [lints]
 workspace = true

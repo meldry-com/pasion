@@ -1,5 +1,6 @@
 [package]
 name = "pasion-data"
+description = "PostgreSQL storage and migrations for Pasion"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

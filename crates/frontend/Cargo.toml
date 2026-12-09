@@ -1,5 +1,6 @@
 [package]
 name = "pasion-frontend"
+description = "Web interface for Pasion"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

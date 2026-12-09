@@ -16,7 +16,7 @@ edition = "2024"
 homepage = "https://meldry.com/docs/"
 repository = "https://github.com/meldry-com/pasion/"
 license = "AGPL-3.0-only"
-publish = false
+publish = ["crates-io"]
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -51,7 +51,7 @@ pasion-matrix-palpo = { path = "./crates/matrix-palpo/", version = "=1.8.0" }
 pasion-policy = { path = "./crates/policy/", version = "=1.8.0" }
 pasion-tasks = { path = "./crates/tasks/", version = "=1.8.0" }
 pasion-templates = { path = "./crates/templates/", version = "=1.8.0" }
-oauth2-types = { path = "./crates/oauth2-types/", version = "=1.8.0" }
+oauth2-types = { package = "pasion-oauth2-types", path = "./crates/oauth2-types/", version = "=1.8.0" }
 
 pasion-frontend = { path = "./crates/frontend/", version = "=1.8.0" }
 
@@ -183,7 +183,7 @@ opentelemetry-otlp = { version = "0.33.0", default-features = false, features = 
     "metrics",
     "http-proto",
 ] }
-opentelemetry-prometheus-text-exporter = { git = "https://github.com/chrislearn/opentelemetry-prometheus-text-exporter.git", rev = "b996a07c91ad7fad9ccbdb24076e818d4864dd30" }
+opentelemetry-prometheus-text-exporter = { version = "=0.4.0", git = "https://github.com/chrislearn/opentelemetry-prometheus-text-exporter.git", rev = "b996a07c91ad7fad9ccbdb24076e818d4864dd30" }
 opentelemetry-resource-detectors = "0.13.0"
 opentelemetry-semantic-conventions = { version = "0.33.0", features = [
     "semconv_experimental",

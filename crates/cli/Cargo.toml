@@ -1,5 +1,6 @@
 [package]
 name = "pasion"
+description = "Pasion authentication service and administration CLI"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

@@ -1,5 +1,6 @@
 [package]
 name = "pasion-templates"
+description = "HTML and email template rendering for Pasion"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
