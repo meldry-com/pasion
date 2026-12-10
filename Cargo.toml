@@ -150,7 +150,7 @@ ipnetwork = { version = "0.21", features = ["serde"] }
 itertools = "0.15.0"
 k256 = { version = "0.14.0", features = ["std"] }
 language-tags = { version = "0.3.2", features = ["serde"] }
-lettre = { version = "0.11.24", default-features = false, features = [
+lettre = { version = "0.11.26", default-features = false, features = [
     "tokio1-rustls",
     "rustls-platform-verifier",
     "aws-lc-rs",
@@ -197,7 +197,7 @@ opentelemetry_sdk = { version = "0.33.0", features = [
 tracing-opentelemetry = { version = "0.34.0", default-features = false }
 p256 = { version = "0.14.0", features = ["std"] }
 p384 = { version = "0.14.0", features = ["std"] }
-p521 = { version = "0.14.0", features = ["std", "ecdsa"] }
+p521 = { version = "0.14.1", features = ["std", "ecdsa"] }
 pad = "0.1.6"
 pbkdf2 = { version = "0.12.2", features = [
     "password-hash",
@@ -268,7 +268,7 @@ serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 serde_urlencoded = "0.7.1"
 serde_with = { version = "3.18.0", features = ["hex", "time_0_3"] }
-serde-saphyr = { version = "2.0.0", features = ["figment"] }
+serde-saphyr = { version = "3.0.0", features = ["figment"] }
 sha1 = "0.11.0"
 sha2 = { version = "0.11.1", features = ["oid"] }
 signature = "3.0.0"
