@@ -262,12 +262,16 @@ pub async fn providers(depot: &Depot) -> Result<Json<ProvidersResponse>, RouteEr
     let site_config = depot.site_config()?;
     let mut repo = depot.repo().await?;
 
+    let url_builder = depot.url_builder()?;
+
     let upstream_providers = load_enabled_upstream_providers(&mut repo).await?;
 
     let provider_list: Vec<ProviderInfo> = upstream_providers
         .into_iter()
         .map(|p| {
-            let authorize_url = format!("/upstream/authorize/{}", p.id);
+            // The pages use this as a plain link, so it needs the URL prefix
+            // (e.g. `/auth`) when Pasion is not served at the root.
+            let authorize_url = url_builder.relative_url(&format!("/upstream/authorize/{}", p.id));
             ProviderInfo {
                 id: p.id.to_string(),
                 human_name: p.human_name,

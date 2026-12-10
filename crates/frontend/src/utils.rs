@@ -14,14 +14,27 @@ pub fn use_redirect(when: bool, to: crate::pages::Route) {
     }));
 }
 
-/// Like [`use_redirect`] but navigates to an arbitrary URL string (used for
-/// external/raw redirect URLs returned by the backend).
+/// Like [`use_redirect`] but for a redirect URL returned by the backend.
 pub fn use_redirect_url(when: bool, to: String) {
     use_effect(use_reactive!(|(when, to)| {
         if when {
-            navigator().push(to);
+            navigate_to_backend_url(&to);
         }
     }));
+}
+
+/// Open a redirect URL returned by the backend.
+///
+/// The backend builds it with its URL prefix (e.g. `/auth/register/...` when
+/// Pasion is served under `/auth/`). Pushing it onto the router would add the
+/// router's base path a second time (`/auth/auth/...`), so load it as a page.
+pub fn navigate_to_backend_url(url: &str) {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(window) = web_sys::window() {
+        let _ = window.location().assign(url);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = url;
 }
 
 /// Format a relative time string from a datetime string.
