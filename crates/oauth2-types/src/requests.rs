@@ -657,7 +657,7 @@ pub struct AccessTokenResponse {
 
     /// The type of the access token.
     ///
-    /// RFC 6749 requires it, but some upstream providers (GitCode, Gitee)
+    /// RFC 6749 requires it, but some upstream providers (`GitCode`, Gitee)
     /// leave it out of their Bearer token responses. A missing value is read
     /// as `Bearer`; any value that is present is kept.
     #[serde(default = "bearer_token_type")]
@@ -880,10 +880,10 @@ mod tests {
         // GitCode's token endpoint returns no `token_type`.
         let response: AccessTokenResponse = serde_json::from_value(json!({
             "access_token": "at",
-            "expires_in": 1296000,
+            "expires_in": 1_296_000,
             "refresh_token": "rt",
             "scope": "all_user",
-            "created_at": 1765317600,
+            "created_at": 1_765_317_600,
         }))
         .expect("a token response without token_type");
         assert_eq!(response.token_type, OAuthAccessTokenType::Bearer);
