@@ -823,13 +823,17 @@ pub async fn load_registration_status(
     })
 }
 
-pub async fn start_password_registration(
-    mut repo: BoxRepository,
+async fn start_password_registration(
+    repo_factory: &(dyn pasion_data::RepositoryFactory + Sync),
     rng: &mut (dyn CryptoRngCore + Send),
     clock: &dyn Clock,
     password_manager: &PasswordManager,
     request: StartPasswordRegistrationRequest,
 ) -> Result<StartedPasswordRegistration, StartPasswordRegistrationError> {
+    // Password hashing can queue behind other CPU work. Acquire the write
+    // transaction only once the hash is ready.
+    let (version, hashed_password) = password_manager.hash(&mut *rng, request.password).await?;
+    let mut repo = repo_factory.create().await?;
     let mut registration = repo
         .user_registration()
         .add(
@@ -903,8 +907,6 @@ pub async fn start_password_registration(
         true
     };
 
-    let (version, hashed_password) = password_manager.hash(rng, request.password).await?;
-
     registration = repo
         .user_registration()
         .set_password(registration, hashed_password, version)
@@ -920,7 +922,7 @@ pub async fn start_password_registration(
 }
 
 pub async fn begin_password_registration(
-    mut repo: BoxRepository,
+    repo_factory: &(dyn pasion_data::RepositoryFactory + Sync),
     rng: &mut (dyn CryptoRngCore + Send),
     clock: &dyn Clock,
     password_manager: &PasswordManager,
@@ -935,6 +937,7 @@ pub async fn begin_password_registration(
         });
     }
 
+    let mut repo = repo_factory.create().await?;
     let mut issues: Vec<BeginPasswordRegistrationIssue> = Vec::new();
 
     if request.username.is_empty() {
@@ -993,6 +996,10 @@ pub async fn begin_password_registration(
     } else {
         None
     };
+
+    // Release the availability-check connection before policy, rate limits
+    // and password hashing. Completion rechecks eligibility before creation.
+    repo.cancel().await?;
 
     if request.password.is_empty() {
         issues.push(BeginPasswordRegistrationIssue::PasswordRequired);
@@ -1078,7 +1085,7 @@ pub async fn begin_password_registration(
     }
 
     let started = start_password_registration(
-        repo,
+        repo_factory,
         rng,
         clock,
         password_manager,
@@ -1800,6 +1807,14 @@ async fn prepare_admin_bootstrap(
     configured_bootstrap_admin_token: Option<&str>,
     requested_bootstrap_admin_token: Option<&str>,
 ) -> Result<bool, PrepareAdminBootstrapError> {
+    let (Some(configured), Some(requested)) = (
+        normalize_optional_token(configured_bootstrap_admin_token),
+        normalize_optional_token(requested_bootstrap_admin_token),
+    ) else {
+        return Ok(false);
+    };
+
+    // Only explicit claims contend with other changes to the admin set.
     repo.user().acquire_bootstrap_admin_lock().await?;
 
     let admin_count = repo
@@ -1811,21 +1826,10 @@ async fn prepare_admin_bootstrap(
         return Ok(false);
     }
 
-    let Some(configured_bootstrap_admin_token) =
-        normalize_optional_token(configured_bootstrap_admin_token)
-    else {
-        return Ok(false);
-    };
-
-    match normalize_optional_token(requested_bootstrap_admin_token) {
-        Some(requested_bootstrap_admin_token)
-            if requested_bootstrap_admin_token == configured_bootstrap_admin_token =>
-        {
-            Ok(true)
-        }
-        Some(_) => Err(PrepareAdminBootstrapError::InvalidToken),
-        None => Ok(false),
+    if requested != configured {
+        return Err(PrepareAdminBootstrapError::InvalidToken);
     }
+    Ok(true)
 }
 
 pub async fn complete_registration(
@@ -2152,6 +2156,32 @@ mod tests {
             .create()
             .await
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn ordinary_registration_does_not_wait_for_an_admin_claim() {
+        let pool = pasion_data::test_utils::setup_test_pool().await;
+        let factory = pasion_data::PgRepositoryFactory::new(pool);
+        let mut claim = factory.create().await.unwrap();
+        let mut ordinary = factory.create().await.unwrap();
+        claim.user().acquire_bootstrap_admin_lock().await.unwrap();
+
+        for (configured, requested) in [
+            (Some("secret"), None),
+            (Some("secret"), Some("   ")),
+            (None, Some("unused")),
+        ] {
+            let granted = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                prepare_admin_bootstrap(&mut ordinary, configured, requested),
+            )
+            .await
+            .expect("ordinary registration waited for the bootstrap lock")
+            .unwrap();
+            assert!(!granted);
+        }
+        ordinary.cancel().await.unwrap();
+        claim.cancel().await.unwrap();
     }
 
     #[tokio::test]

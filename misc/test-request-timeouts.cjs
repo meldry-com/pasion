@@ -80,6 +80,29 @@ const server = http.createServer(async (req, res) => {
       await login.close();
     }
 
+    const finish = await browser.newPage();
+    let checks = 0;
+    let submissions = 0;
+    await finish.route('**/api/v1/bootstrap-admin-status', route => {
+      checks++;
+      return checks === 1
+        ? route.fulfill({ status: 503, json: { error: 'offline' } })
+        : route.fulfill({ json: { setup_required: false } });
+    });
+    await finish.route('**/api/v1/auth/register/example/finish', route => {
+      submissions++;
+      return route.fulfill({ json: { status: 'error', error: 'fixture rejection' } });
+    });
+    await finish.goto(origin + '/register/steps/example/finish');
+    await finish.getByText('Could not check administrator setup.', { exact: false }).waitFor();
+    assert.equal(submissions, 0);
+    await finish.getByRole('button', { name: 'Try again' }).click();
+    await finish.getByText('fixture rejection').waitFor();
+    assert.equal(checks, 2);
+    assert.equal(submissions, 1);
+    await finish.close();
+    console.log('PASS failed administrator setup check requires retry before registration');
+
     for (const scenario of [
       { endpoint: '/auth/providers', page: '/login', mode: 'headers', seconds: 5, retry: true },
       { endpoint: '/auth/providers', page: '/login', mode: 'body', seconds: 5, retry: true },
