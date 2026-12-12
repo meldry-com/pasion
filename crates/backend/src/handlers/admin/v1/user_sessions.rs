@@ -162,7 +162,9 @@ pub async fn list_sessions(
     let ctx = extract_call_context(req, depot).await?;
     let crate::handlers::admin::call_context::CallContext { mut repo, .. } = ctx;
     let (pagination, include_count) = extract_pagination(req)?;
-    let params: FilterParams = req.parse_queries().unwrap_or_default();
+    let params: FilterParams = req
+        .parse_queries()
+        .map_err(|_| AppError::bad_request("Invalid list filters"))?;
 
     let base_url = format!("{path}{params}", path = UserSession::PATH);
     let base_url = include_count.add_to_base(&base_url);
@@ -229,6 +231,44 @@ mod tests {
     use time::Duration as SignedDuration;
 
     use crate::handlers::test_utils::{RequestBuilderExt, ResponseExt, TestState, setup};
+
+    #[tokio::test]
+    async fn list_sessions_rejects_invalid_filters_and_pagination() {
+        setup();
+        let pool = pasion_data::test_utils::setup_test_pool().await;
+        let mut state = TestState::from_pool(pool).await.unwrap();
+        let token = state.token_with_scope("urn:pasion:admin").await;
+        for query in [
+            "page[after]=bad",
+            "page[before]=bad",
+            "page[first]=0",
+            "page[last]=101",
+            "page[first]=101",
+            "page[first]=1&page[last]=2",
+            "count=unknown",
+            "filter[user]=bad&filter[status]=active",
+            "filter[status]=unknown",
+        ] {
+            let request = Request::get(format!("/api/admin/v1/user-sessions?{query}"))
+                .bearer(&token)
+                .empty();
+            state
+                .request(request)
+                .await
+                .assert_status(StatusCode::BAD_REQUEST);
+        }
+
+        for query in [
+            "",
+            "?page[first]=100&filter[status]=active",
+            "?page[last]=1&count=false",
+        ] {
+            let request = Request::get(format!("/api/admin/v1/user-sessions{query}"))
+                .bearer(&token)
+                .empty();
+            state.request(request).await.assert_status(StatusCode::OK);
+        }
+    }
 
     #[tokio::test]
     async fn test_finish_session() {
@@ -396,7 +436,8 @@ mod tests {
         let token = state.token_with_scope("urn:pasion:admin").await;
         let mut rng = state.rng();
 
-        // Provision two users, one user session for each, and finish one of them
+        // Provision two users, one user session for each, and finish one of
+        // them
         let mut repo = state.repository().await.unwrap();
         let alice = repo
             .user()
