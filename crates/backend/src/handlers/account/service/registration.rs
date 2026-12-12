@@ -832,7 +832,7 @@ async fn start_password_registration(
 ) -> Result<StartedPasswordRegistration, StartPasswordRegistrationError> {
     // Password hashing can queue behind other CPU work. Acquire the write
     // transaction only once the hash is ready.
-    let (version, hashed_password) = password_manager.hash(rng, request.password).await?;
+    let (version, hashed_password) = password_manager.hash(&mut *rng, request.password).await?;
     let mut repo = repo_factory.create().await?;
     let mut registration = repo
         .user_registration()
