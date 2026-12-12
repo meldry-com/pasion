@@ -137,7 +137,9 @@ pub async fn list_users(req: &mut Request, depot: &Depot) -> JsonResult<Paginate
     let call_context = extract_call_context(req, depot).await?;
     let crate::handlers::admin::call_context::CallContext { mut repo, .. } = call_context;
     let (pagination, include_count) = extract_pagination(req)?;
-    let params: FilterParams = req.parse_queries().unwrap_or_default();
+    let params: FilterParams = req
+        .parse_queries()
+        .map_err(|_| AppError::bad_request("Invalid list filters"))?;
 
     let base = format!("{path}{params}", path = User::PATH);
     let base = include_count.add_to_base(&base);

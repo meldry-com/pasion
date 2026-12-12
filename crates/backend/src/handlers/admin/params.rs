@@ -33,6 +33,7 @@ pub fn extract_ulid_param(req: &Request) -> Result<Ulid, UlidPathParamRejection>
 
 /// The default page size if not specified
 const DEFAULT_PAGE_SIZE: usize = 10;
+const MAX_PAGE_SIZE: usize = 100;
 
 #[derive(Deserialize, JsonSchema, Clone, Copy, Default, Debug)]
 pub enum IncludeCount {
@@ -106,15 +107,12 @@ impl Scribe for PaginationRejection {
 pub fn extract_pagination(
     req: &mut Request,
 ) -> Result<(pasion_data::Pagination, IncludeCount), PaginationRejection> {
-    let params: PaginationParams = req.parse_queries().unwrap_or(PaginationParams {
-        before: None,
-        after: None,
-        first: None,
-        last: None,
-        include_count: None,
-    });
+    let params: PaginationParams = req
+        .parse_queries()
+        .map_err(|_| PaginationRejection::Invalid("malformed cursor, page size or count".into()))?;
 
-    // Figure out the direction and the count out of the first and last parameters
+    // Figure out the direction and the count out of the first and last
+    // parameters
     let (direction, count) = match (params.first, params.last) {
         // Make sure we don't specify both first and last
         (Some(_), Some(_)) => return Err(PaginationRejection::FirstAndLast),
@@ -125,6 +123,12 @@ pub fn extract_pagination(
         (Some(first), None) => (PaginationDirection::Forward, first.into()),
         (None, Some(last)) => (PaginationDirection::Backward, last.into()),
     };
+
+    if count > MAX_PAGE_SIZE {
+        return Err(PaginationRejection::Invalid(format!(
+            "page size must not exceed {MAX_PAGE_SIZE}"
+        )));
+    }
 
     Ok((
         pasion_data::Pagination {
