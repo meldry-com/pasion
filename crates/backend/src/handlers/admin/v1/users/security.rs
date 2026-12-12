@@ -2,13 +2,16 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Security endpoints: `POST /users/{id}/risk-action` and
-//! `POST /users/{id}/set-password`.
+//! Security endpoints: `POST /users/{id}/risk-action`,
+//! `POST /users/{id}/set-password` and `POST /users/{id}/reset-password`.
 //!
-//! Both endpoints require admin auth and write to the audit log; they are
+//! All endpoints require admin auth and write to the audit log. They are
 //! grouped here to keep the security-sensitive code paths together.
 
-use pasion_data::audit::{AdminOperation, NewAdminOperationLog};
+use pasion_data::{
+    audit::{AdminOperation, NewAdminOperationLog},
+    user::BrowserSessionFilter,
+};
 use salvo::{http::StatusCode, prelude::*};
 use salvo_oapi::{ToSchema, endpoint};
 use schemars::JsonSchema;
@@ -30,8 +33,7 @@ use crate::{
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename = "RiskActionRequest")]
 pub struct RiskActionRequest {
-    /// The risk action to perform: "lock", "force_password_reset", or
-    /// "terminate_sessions"
+    /// The risk action to perform: "lock" or "terminate_sessions"
     action: String,
 
     /// The reason for the risk action
@@ -80,10 +82,7 @@ pub async fn risk_action(req: &mut Request, depot: &Depot) -> JsonResult<RiskAct
 
     // Locking the last active administrator would lock everybody out of the
     // admin dashboard.
-    if matches!(params.action.as_str(), "lock" | "force_password_reset")
-        && user.can_request_admin
-        && user.is_valid()
-    {
+    if params.action == "lock" && user.can_request_admin && user.is_valid() {
         repo.user().acquire_bootstrap_admin_lock().await?;
         let active_admins = repo
             .user()
@@ -105,15 +104,7 @@ pub async fn risk_action(req: &mut Request, depot: &Depot) -> JsonResult<RiskAct
     let user = match params.action.as_str() {
         "lock" => repo.user().lock(&clock, user).await?,
 
-        "force_password_reset" => {
-            // Lock the user account so they must reset their password
-
-            repo.user().lock(&clock, user).await?
-        }
-
         "terminate_sessions" => {
-            use pasion_data::user::BrowserSessionFilter;
-
             let filter = BrowserSessionFilter::new().for_user(&user).active_only();
             let count = repo.browser_session().finish_bulk(&clock, filter).await?;
             sessions_terminated = Some(count);
@@ -130,7 +121,7 @@ pub async fn risk_action(req: &mut Request, depot: &Depot) -> JsonResult<RiskAct
     // Record audit log for the risk action
     if let Some(admin_user) = &admin_user {
         let operation = match params.action.as_str() {
-            "lock" | "force_password_reset" => AdminOperation::UserLocked,
+            "lock" => AdminOperation::UserLocked,
             "terminate_sessions" => AdminOperation::Other("terminate_sessions".into()),
             _ => AdminOperation::Other(params.action.clone()),
         };
@@ -179,10 +170,60 @@ pub struct SetPasswordRequest {
     skip_password_check: Option<bool>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct ResetPasswordRequest {
+    #[serde(flatten)]
+    password: SetPasswordRequest,
+    end_browser_sessions: bool,
+}
+
+#[derive(Serialize, JsonSchema, ToSchema)]
+pub struct ResetPasswordResponse {
+    sessions_terminated: usize,
+}
+
 #[endpoint]
 #[tracing::instrument(name = "handler.admin.v1.users.set_password", skip_all)]
 pub async fn set_password(req: &mut Request, depot: &Depot) -> AppResult<StatusCode> {
-    let call_context = extract_call_context(req, depot).await?;
+    let context = extract_call_context(req, depot).await?;
+    let password: SetPasswordRequest = req
+        .parse_json()
+        .await
+        .map_err(|error| AppError::bad_request(error.to_string()))?;
+    update_password(req, depot, context, password, false).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Change a password and optionally finish active browser sessions in one
+/// transaction.
+#[endpoint]
+#[tracing::instrument(name = "handler.admin.v1.users.reset_password", skip_all)]
+pub async fn reset_password(req: &mut Request, depot: &Depot) -> JsonResult<ResetPasswordResponse> {
+    let context = extract_call_context(req, depot).await?;
+    let params: ResetPasswordRequest = req
+        .parse_json()
+        .await
+        .map_err(|error| AppError::bad_request(error.to_string()))?;
+    let sessions_terminated = update_password(
+        req,
+        depot,
+        context,
+        params.password,
+        params.end_browser_sessions,
+    )
+    .await?;
+    Ok(Json(ResetPasswordResponse {
+        sessions_terminated,
+    }))
+}
+
+async fn update_password(
+    req: &Request,
+    depot: &Depot,
+    call_context: crate::handlers::admin::call_context::CallContext,
+    params: SetPasswordRequest,
+    end_browser_sessions: bool,
+) -> AppResult<usize> {
     let crate::handlers::admin::call_context::CallContext {
         mut repo,
         clock,
@@ -192,10 +233,6 @@ pub async fn set_password(req: &mut Request, depot: &Depot) -> AppResult<StatusC
     let id = extract_ulid_param(req)?;
     let mut rng = crate::handlers::account::make_rng();
     let password_manager = depot.password_manager()?;
-    let params: SetPasswordRequest = req
-        .parse_json()
-        .await
-        .map_err(|error| AppError::bad_request(error.to_string()))?;
 
     if !password_manager.is_enabled() {
         return Err(AppError::forbidden("Password auth is disabled"));
@@ -235,6 +272,13 @@ pub async fn set_password(req: &mut Request, depot: &Depot) -> AppResult<StatusC
         .add(&mut rng, &clock, &user, version, hashed_password, None)
         .await?;
 
+    let sessions_terminated = if end_browser_sessions {
+        let filter = BrowserSessionFilter::new().for_user(&user).active_only();
+        repo.browser_session().finish_bulk(&clock, filter).await?
+    } else {
+        0
+    };
+
     crate::handlers::admin::audit_helper::record_admin_operation(
         &mut repo,
         &mut rng,
@@ -243,11 +287,14 @@ pub async fn set_password(req: &mut Request, depot: &Depot) -> AppResult<StatusC
         AdminOperation::UserPasswordSet,
         "user",
         Some(user.id),
-        serde_json::json!({}),
+        serde_json::json!({
+            "end_browser_sessions": end_browser_sessions,
+            "sessions_terminated": sessions_terminated,
+        }),
     )
     .await?;
 
     repo.save().await?;
 
-    Ok(StatusCode::NO_CONTENT)
+    Ok(sessions_terminated)
 }

@@ -484,6 +484,10 @@ impl TestState {
                                         Router::with_path("set-password")
                                             .post(users::set_password),
                                     )
+                                    .push(
+                                        Router::with_path("reset-password")
+                                            .post(users::reset_password),
+                                    )
                                     .push(Router::with_path("risk-action").post(users::risk_action)),
                             ),
                     )
