@@ -497,6 +497,110 @@ async fn test_set_password() {
 }
 
 #[tokio::test]
+async fn removed_force_password_reset_action_does_not_lock_the_user() {
+    setup();
+    let pool = pasion_data::test_utils::setup_test_pool().await;
+    let mut state = TestState::from_pool(pool).await.unwrap();
+    let token = state.token_with_scope("urn:pasion:admin").await;
+    let mut repo = state.repository().await.unwrap();
+    let user = repo
+        .user()
+        .add(&mut state.rng(), &state.clock, "alice".to_owned())
+        .await
+        .unwrap();
+    repo.save().await.unwrap();
+    let request = Request::post(format!("/api/admin/v1/users/{}/risk-action", user.id))
+        .bearer(&token)
+        .json(serde_json::json!({ "action": "force_password_reset" }));
+    state
+        .request(request)
+        .await
+        .assert_status(StatusCode::BAD_REQUEST);
+    let mut repo = state.repository().await.unwrap();
+    assert!(
+        repo.user()
+            .lookup(user.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_valid()
+    );
+}
+
+#[tokio::test]
+async fn reset_password_only_finishes_requested_browser_sessions() {
+    setup();
+    let pool = pasion_data::test_utils::setup_test_pool().await;
+    let mut state = TestState::from_pool(pool).await.unwrap();
+    let token = state.token_with_scope("urn:pasion:admin").await;
+    let mut repo = state.repository().await.unwrap();
+    let mut rng = state.rng();
+    let user = repo
+        .user()
+        .add(&mut rng, &state.clock, "alice".to_owned())
+        .await
+        .unwrap();
+    let other = repo
+        .user()
+        .add(&mut rng, &state.clock, "bob".to_owned())
+        .await
+        .unwrap();
+    let session = repo
+        .browser_session()
+        .add(&mut rng, &state.clock, &user, None)
+        .await
+        .unwrap();
+    let unrelated = repo
+        .browser_session()
+        .add(&mut rng, &state.clock, &other, None)
+        .await
+        .unwrap();
+    repo.save().await.unwrap();
+
+    let url = format!("/api/admin/v1/users/{}/reset-password", user.id);
+    let weak = Request::post(url.as_str())
+        .bearer(&token)
+        .json(serde_json::json!({
+            "password": "password",
+            "end_browser_sessions": true,
+        }));
+    state
+        .request(weak)
+        .await
+        .assert_status(StatusCode::BAD_REQUEST);
+
+    for (end, expected) in [(false, 0), (true, 1), (true, 0)] {
+        let request = Request::post(url.as_str())
+            .bearer(&token)
+            .json(serde_json::json!({
+                "password": "this is a good enough password",
+                "end_browser_sessions": end,
+            }));
+        let response = state.request(request).await;
+        response.assert_status(StatusCode::OK);
+        let body: serde_json::Value = response.json();
+        assert_eq!(body, serde_json::json!({"sessions_terminated": expected}));
+        let mut repo = state.repository().await.unwrap();
+        assert!(repo.user_password().active(&user).await.unwrap().is_some());
+        let current = repo
+            .browser_session()
+            .lookup(session.id)
+            .await
+            .unwrap()
+            .unwrap();
+        let preserved = repo
+            .browser_session()
+            .lookup(unrelated.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(current.finished_at.is_some(), end);
+        assert!(preserved.finished_at.is_none());
+        repo.cancel().await.unwrap();
+    }
+}
+
+#[tokio::test]
 async fn test_weak_password() {
     setup();
     let pool = pasion_data::test_utils::setup_test_pool().await;

@@ -11,12 +11,12 @@
 //! - [`read`]   — `get_user`, `get_by_username`, `list_users`, plus the filter
 //!   / status types they share
 //! - [`update`] — `update_user` and its `AdminUserPatch` mapping
-//! - [`security`] — `set_password`, `risk_action`
+//! - [`security`] — `set_password`, `reset_password`, `risk_action`
 //! - [`tests`]  — the integration tests (was the larger half of the file)
 //!
 //! Public surface (`add_user`, `batch_invite`, `get_user`,
 //! `get_by_username`, `list_users`, `update_user`, `risk_action`,
-//! `set_password`) is re-exported here so the router wiring in
+//! `set_password`, `reset_password`) is re-exported here so the router wiring in
 //! `server.rs` does not need to know about the layout.
 
 mod create;
@@ -30,6 +30,6 @@ mod tests;
 pub use self::{
     create::{add_user, batch_invite},
     read::{get_by_username, get_user, list_users},
-    security::{risk_action, set_password},
+    security::{reset_password, risk_action, set_password},
     update::update_user,
 };

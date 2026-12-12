@@ -754,6 +754,7 @@ fn build_admin_router(router: Router, mount: &str) -> Router {
                         .get(users::get_user)
                         .patch(users::update_user)
                         .push(Router::with_path("set-password").post(users::set_password))
+                        .push(Router::with_path("reset-password").post(users::reset_password))
                         .push(Router::with_path("risk-action").post(users::risk_action)),
                 ),
         )
