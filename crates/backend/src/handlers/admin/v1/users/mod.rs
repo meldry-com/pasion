@@ -16,8 +16,8 @@
 //!
 //! Public surface (`add_user`, `batch_invite`, `get_user`,
 //! `get_by_username`, `list_users`, `update_user`, `risk_action`,
-//! `set_password`, `reset_password`) is re-exported here so the router wiring in
-//! `server.rs` does not need to know about the layout.
+//! `set_password`, `reset_password`) is re-exported here so the router wiring
+//! in `server.rs` does not need to know about the layout.
 
 mod create;
 mod read;

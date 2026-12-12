@@ -194,7 +194,8 @@ pub async fn set_password(req: &mut Request, depot: &Depot) -> AppResult<StatusC
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Change a password and optionally finish active browser sessions in one transaction.
+/// Change a password and optionally finish active browser sessions in one
+/// transaction.
 #[endpoint]
 #[tracing::instrument(name = "handler.admin.v1.users.reset_password", skip_all)]
 pub async fn reset_password(req: &mut Request, depot: &Depot) -> JsonResult<ResetPasswordResponse> {
