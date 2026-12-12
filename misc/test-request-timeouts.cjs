@@ -116,6 +116,30 @@ const server = http.createServer(async (req, res) => {
       console.log(`PASS ${scenario.endpoint} ${scenario.mode}: ${elapsed} ms; retry=${!!scenario.retry}`);
       await page.close();
     }
+    for (const mode of ['headers', 'body', 'error-body']) {
+      active = { endpoint: '/viewer/avatar', mode, requests: 0, aborted: 0, recovered: false };
+      const page = await browser.newPage();
+      // Shorten only the 60s write deadline in this page's test clock.
+      await page.addInitScript(() => {
+        const schedule = window.setTimeout.bind(window);
+        window.setTimeout = (fn, delay, ...args) =>
+          schedule(fn, delay === 60000 ? 1000 : delay, ...args);
+      });
+      await page.route('**/api/v1/viewer', route => route.fulfill({
+        json: { ...viewer, site_config: { display_name_change_allowed: true } },
+      }));
+      await page.goto(origin + '/notifications');
+      await page.locator('.sidebar-profile').getByRole('button', { name: 'Edit' }).click();
+      const input = page.locator('#user-greeting-avatar-input');
+      await input.setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: Buffer.from('fixture') });
+      await page.getByText('Upload timed out.', { exact: false }).waitFor({ timeout: 10000 });
+      await page.getByRole('button', { name: 'Upload avatar' }).waitFor();
+      assert.equal(await input.inputValue(), '');
+      assert.equal(active.aborted, 1, 'upload must be aborted');
+      assert.equal(active.requests, 1);
+      await page.close();
+      console.log('PASS avatar timeout without automatic retry', mode);
+    }
   } finally {
     await browser.close();
     server.closeAllConnections();
