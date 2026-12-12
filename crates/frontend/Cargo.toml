@@ -21,7 +21,7 @@ form_urlencoded.workspace = true
 time.workspace = true
 tracing.workspace = true
 gloo-timers.workspace = true
-web-sys.workspace = true
+web-sys = { workspace = true, features = ["AbortController", "AbortSignal"] }
 js-sys.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
