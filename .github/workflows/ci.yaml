@@ -32,6 +32,8 @@ jobs:
           persist-credentials: false
       - name: Test ref lookup and release workflow gates without network access
         run: python3 -m unittest discover -s .github/scripts -p test_check_publish_ref.py -v
+      - name: Test Docker registry login retry helper
+        run: python3 -m unittest discover -s .github/scripts -p test_docker_login.py -v
 
   # -- Rust checks --
 
