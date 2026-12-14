@@ -43,7 +43,8 @@ pub struct SessionLimitConfig {
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone)]
 pub struct SiteConfig {
-    /// None for legacy channel-specific settings, Some(false) for explicit closure.
+    /// None for legacy channel-specific settings, Some(false) for explicit
+    /// closure.
     pub self_registration: Option<bool>,
 
     /// Time-to-live of access tokens.

@@ -27,7 +27,8 @@ const fn matches_disabled(val: &bool) -> bool {
     *val == DISABLED_BY_DEFAULT
 }
 
-/// Global ceiling on self-service signup. Omission preserves channel-specific policy.
+/// Global ceiling on self-service signup. Omission preserves channel-specific
+/// policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum RegistrationMode {
@@ -41,7 +42,8 @@ pub enum RegistrationMode {
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
 pub struct AccountConfig {
-    /// Closed blocks password, upstream and enrollment signup, including pending sessions.
+    /// Closed blocks password, upstream and enrollment signup, including
+    /// pending sessions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub registration_mode: Option<RegistrationMode>,
 
