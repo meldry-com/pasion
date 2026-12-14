@@ -128,6 +128,7 @@ pub struct SiteConfig {
 
 impl SiteConfig {
     /// Configured signup ceiling, omitted on legacy installations.
+    #[must_use]
     pub fn registration_mode(&self) -> Option<String> {
         self.self_registration
             .map(|open| if open { "open" } else { "closed" }.to_owned())
