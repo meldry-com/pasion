@@ -13,6 +13,8 @@ use serde_json::Value;
 
 use crate::config::api_base_url;
 
+pub(crate) const WRITE_TIMEOUT_MS: u32 = 60_000;
+
 thread_local! {
     /// Shared HTTP client. `reqwest::Client` holds a connection pool, so we
     /// reuse a single instance per thread (WASM is single-threaded) instead of
@@ -42,7 +44,7 @@ async fn request<T: for<'de> Deserialize<'de>>(
             _ => Duration::from_secs(15),
         }
     } else {
-        Duration::from_secs(60)
+        Duration::from_millis(u64::from(WRITE_TIMEOUT_MS))
     };
     let mut builder = client().request(method, &url).timeout(timeout);
 

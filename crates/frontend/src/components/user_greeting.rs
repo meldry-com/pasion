@@ -285,7 +285,36 @@ async fn upload_selected_avatar() -> Result<Option<String>, String> {
         .append_with_blob_and_filename("avatar", &file, &filename)
         .map_err(|_| "failed to append file".to_string())?;
 
+    // FormData now owns the file. Allow selecting it again after any failure.
+    input.set_value("");
+
+    // Multipart requests use native fetch. Keep the same deadline as JSON
+    // writes through both success and error response bodies.
+    struct CancelUpload(web_sys::AbortController);
+    impl Drop for CancelUpload {
+        fn drop(&mut self) {
+            self.0.abort();
+        }
+    }
+    let upload = CancelUpload(
+        web_sys::AbortController::new()
+            .map_err(|_| "could not prepare avatar upload".to_owned())?,
+    );
+    let signal = upload.0.signal();
+    let abort = upload.0.clone();
+    let _deadline = gloo_timers::callback::Timeout::new(crate::api::WRITE_TIMEOUT_MS, move || {
+        abort.abort();
+    });
+    let upload_error = |error: JsValue| {
+        if signal.aborted() {
+            "Upload timed out. Refresh your profile to check whether it was saved.".to_owned()
+        } else {
+            format!("could not complete avatar upload: {error:?}")
+        }
+    };
+
     let init = RequestInit::new();
+    init.set_signal(Some(&signal));
     init.set_method("POST");
     init.set_credentials(RequestCredentials::SameOrigin);
     init.set_body(&JsValue::from(form_data));
@@ -298,13 +327,10 @@ async fn upload_selected_avatar() -> Result<Option<String>, String> {
 
     let response_value = JsFuture::from(window.fetch_with_request(&request))
         .await
-        .map_err(|e| format!("network error: {e:?}"))?;
+        .map_err(upload_error)?;
     let response: Response = response_value
         .dyn_into()
         .map_err(|_| "invalid Response".to_string())?;
-
-    // Reset so picking the same file again triggers a fresh onchange.
-    input.set_value("");
 
     if !response.ok() {
         let text = JsFuture::from(
@@ -313,7 +339,7 @@ async fn upload_selected_avatar() -> Result<Option<String>, String> {
                 .map_err(|e| format!("failed to read body: {e:?}"))?,
         )
         .await
-        .map_err(|e| format!("failed to read body: {e:?}"))?;
+        .map_err(upload_error)?;
         return Err(text
             .as_string()
             .unwrap_or_else(|| format!("HTTP {}", response.status())));
@@ -325,7 +351,7 @@ async fn upload_selected_avatar() -> Result<Option<String>, String> {
             .map_err(|e| format!("invalid JSON: {e:?}"))?,
     )
     .await
-    .map_err(|e| format!("invalid JSON: {e:?}"))?;
+    .map_err(upload_error)?;
 
     let avatar_url = js_sys::Reflect::get(&json_value, &JsValue::from_str("avatar_url"))
         .ok()
