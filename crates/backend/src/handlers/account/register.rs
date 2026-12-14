@@ -101,10 +101,8 @@ pub async fn post_register(
         .map(|s| s.to_owned());
     let ip_address = activity_tracker.ip();
 
-    let repo = repo_factory.create().await?;
-
     let started = match begin_password_registration(
-        repo,
+        repo_factory.as_ref(),
         &mut rng,
         &clock,
         &password_manager,

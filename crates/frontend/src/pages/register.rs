@@ -11,6 +11,18 @@ use crate::{
     pages::Route,
 };
 
+const UNKNOWN_STEP: &str = "Unrecognized registration step. Refresh this page and try again.";
+
+fn registration_route(id: String, step: Option<&str>) -> Option<Route> {
+    match step? {
+        "verify_email" => Some(Route::RegisterVerifyEmail { id }),
+        "verify_phone" => Some(Route::RegisterVerifyPhone { id }),
+        "display_name" => Some(Route::RegisterDisplayName { id }),
+        "finish" => Some(Route::RegisterFinish { id }),
+        _ => None,
+    }
+}
+
 /// Registration entry page — shows password registration form and/or upstream
 /// provider buttons.
 #[component]
@@ -120,21 +132,9 @@ fn RegisterPage(providers: ProvidersResponse, authorization_grant_id: Option<Str
                                 submitting.set(false);
                                 match result {
                                     Ok(resp) if resp.status == "success" => {
-                                        if let Some(id) = resp.id {
-                                            match resp.next_step.as_deref() {
-                                                Some("verify_email") => {
-                                                    nav.push(Route::RegisterVerifyEmail { id });
-                                                }
-                                                Some("verify_phone") => {
-                                                    nav.push(Route::RegisterVerifyPhone { id });
-                                                }
-                                                Some("display_name") => {
-                                                    nav.push(Route::RegisterDisplayName { id });
-                                                }
-                                                _ => {
-                                                    nav.push(Route::RegisterFinish { id });
-                                                }
-                                            }
+                                        match resp.id.and_then(|id| registration_route(id, resp.next_step.as_deref())) {
+                                            Some(route) => { nav.push(route); }
+                                            None => error.set(Some(UNKNOWN_STEP.to_owned())),
                                         }
                                     }
                                     Ok(resp) => {
@@ -421,10 +421,9 @@ pub fn RegisterVerifyEmail(id: String) -> Element {
                                 submitting.set(false);
                                 match result {
                                     Ok(resp) if resp.status == "success" => {
-                                        match resp.next_step.as_deref() {
-                                            Some("verify_phone") => { nav.push(Route::RegisterVerifyPhone { id: rid }); }
-                                            Some("display_name") => { nav.push(Route::RegisterDisplayName { id: rid }); }
-                                            _ => { nav.push(Route::RegisterFinish { id: rid }); }
+                                        match registration_route(rid, resp.next_step.as_deref()) {
+                                            Some(route) => { nav.push(route); }
+                                            None => error.set(Some(UNKNOWN_STEP.to_owned())),
                                         }
                                     }
                                     Ok(resp) => {
@@ -638,10 +637,9 @@ pub fn RegisterVerifyPhone(id: String) -> Element {
                                 submitting.set(false);
                                 match result {
                                     Ok(resp) if resp.status == "success" => {
-                                        match resp.next_step.as_deref() {
-                                            Some("verify_email") => { nav.push(Route::RegisterVerifyEmail { id: rid }); }
-                                            Some("display_name") => { nav.push(Route::RegisterDisplayName { id: rid }); }
-                                            _ => { nav.push(Route::RegisterFinish { id: rid }); }
+                                        match registration_route(rid, resp.next_step.as_deref()) {
+                                            Some(route) => { nav.push(route); }
+                                            None => error.set(Some(UNKNOWN_STEP.to_owned())),
                                         }
                                     }
                                     Ok(resp) => {
@@ -754,7 +752,10 @@ pub fn RegisterDisplayName(id: String) -> Element {
                                 submitting.set(false);
                                 match result {
                                     Ok(resp) if resp.status == "success" => {
-                                        nav.push(Route::RegisterFinish { id: rid });
+                                        match registration_route(rid, resp.next_step.as_deref()) {
+                                            Some(route) => { nav.push(route); }
+                                            None => error.set(Some(UNKNOWN_STEP.to_owned())),
+                                        }
                                     }
                                     Ok(resp) => {
                                         error.set(Some(resp.error.unwrap_or_else(|| "Failed.".to_owned())));
@@ -802,7 +803,13 @@ pub fn RegisterDisplayName(id: String) -> Element {
                                     ).await;
                                     submitting.set(false);
                                     match result {
-                                        Ok(_) => { nav.push(Route::RegisterFinish { id: rid }); }
+                                        Ok(resp) if resp.status == "success" => {
+                                            match registration_route(rid, resp.next_step.as_deref()) {
+                                                Some(route) => { nav.push(route); }
+                                                None => error.set(Some(UNKNOWN_STEP.to_owned())),
+                                            }
+                                        }
+                                        Ok(resp) => error.set(Some(resp.error.unwrap_or_else(|| "Could not skip display name.".to_owned()))),
                                         Err(e) => error.set(Some(e)),
                                     }
                                 });
@@ -825,11 +832,12 @@ pub fn RegisterFinish(id: String) -> Element {
     let mut auto_submit_started = use_signal(|| false);
 
     // Whether the admin-claim form should be offered is decided by the backend:
-    // a bootstrap token must be configured *and* no administrator may exist yet.
-    // We must NOT key off `site-config`'s `bootstrap_admin_token_enabled`, which
-    // only reflects whether a token is configured — that would keep showing the
-    // form forever once a token is set, even after the first admin is created.
-    let bootstrap_status = use_resource(|| async {
+    // a bootstrap token must be configured *and* no administrator may exist
+    // yet. We must NOT key off `site-config`'s `bootstrap_admin_token_enabled`,
+    // which only reflects whether a token is configured — that would keep
+    // showing the form forever once a token is set, even after the first admin
+    // is created.
+    let mut bootstrap_status = use_resource(|| async {
         crate::api::api_get::<BootstrapAdminStatus>("/bootstrap-admin-status").await
     });
     let bootstrap_status_binding = bootstrap_status.read();
@@ -837,13 +845,14 @@ pub fn RegisterFinish(id: String) -> Element {
         &*bootstrap_status_binding,
         Some(Ok(status)) if status.setup_required
     );
-    let bootstrap_status_ready = bootstrap_status_binding.is_some();
+    let can_auto_submit = matches!(
+        &*bootstrap_status_binding,
+        Some(Ok(status)) if !status.setup_required
+    );
+    let bootstrap_failed = matches!(&*bootstrap_status_binding, Some(Err(_)));
+    drop(bootstrap_status_binding);
 
-    if bootstrap_status_ready
-        && !setup_required
-        && finish_result.read().is_none()
-        && !auto_submit_started()
-    {
+    if can_auto_submit && finish_result.read().is_none() && !auto_submit_started() {
         auto_submit_started.set(true);
         let registration_id = id.clone();
         spawn(async move {
@@ -856,8 +865,8 @@ pub fn RegisterFinish(id: String) -> Element {
 
     // Resolve the post-registration destination once the finish call succeeds.
     // The backend may return a `post_auth_action` to resume a pending OAuth
-    // grant persisted with this registration. The redirect happens after render via
-    // an effect so we never call `nav.push()` during the render phase.
+    // grant persisted with this registration. The redirect happens after render
+    // via an effect so we never call `nav.push()` during the render phase.
     let success_grant_id: Option<String> = match finish_result.read().as_ref() {
         Some(Ok(resp)) if resp.status == "success" => {
             resp.post_auth_action.as_ref().and_then(|action| {
@@ -924,6 +933,23 @@ pub fn RegisterFinish(id: String) -> Element {
                     div { class: "login-container",
                         div { class: "alert alert-critical", "{e}" }
                         Link { class: "btn btn-primary", to: Route::Register { kind: None, id: None },
+                            "Try again"
+                        }
+                    }
+                }
+            }
+        },
+        _ if bootstrap_failed => rsx! {
+            Layout {
+                div { class: "login-page",
+                    div { class: "login-container",
+                        div { class: "alert alert-critical",
+                            "Could not check administrator setup. Your registration has not been submitted."
+                        }
+                        button {
+                            class: "btn btn-primary",
+                            r#type: "button",
+                            onclick: move |_| bootstrap_status.restart(),
                             "Try again"
                         }
                     }
@@ -1014,5 +1040,39 @@ pub fn RegisterFinish(id: String) -> Element {
                 }
             }
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registration_only_advances_to_explicit_steps() {
+        let id = "registration".to_owned();
+        for (step, route) in [
+            (
+                "verify_email",
+                Route::RegisterVerifyEmail { id: id.clone() },
+            ),
+            (
+                "verify_phone",
+                Route::RegisterVerifyPhone { id: id.clone() },
+            ),
+            (
+                "display_name",
+                Route::RegisterDisplayName { id: id.clone() },
+            ),
+            ("finish", Route::RegisterFinish { id: id.clone() }),
+        ] {
+            assert_eq!(registration_route(id.clone(), Some(step)), Some(route));
+        }
+        assert_eq!(registration_route(id.clone(), None), None);
+        assert_eq!(registration_route(id, Some("new_step")), None);
+    }
+
+    #[test]
+    fn missing_bootstrap_decision_is_an_error() {
+        assert!(serde_json::from_str::<BootstrapAdminStatus>("{}").is_err());
     }
 }
