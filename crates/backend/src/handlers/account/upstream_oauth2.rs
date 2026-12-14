@@ -468,6 +468,7 @@ fn render_post_link_outcome(
 
 fn map_upstream_link_workflow_error(error: UpstreamLinkWorkflowError) -> RouteError {
     match error {
+        UpstreamLinkWorkflowError::RegistrationDisabled => RouteError::RegistrationDisabled,
         UpstreamLinkWorkflowError::MissingCookie => {
             RouteError::BadRequest("missing upstream session cookie".into())
         }

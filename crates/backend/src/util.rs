@@ -413,7 +413,12 @@ pub fn site_config_from_config(
         tos_uri: branding_config.tos_uri.clone(),
         imprint: branding_config.imprint.clone(),
         password_login_enabled: password_config.enabled(),
-        password_registration_enabled: password_config.enabled()
+        self_registration: account_config
+            .registration_mode
+            .map(|mode| mode == pasion_config::RegistrationMode::Open),
+        password_registration_enabled: account_config.registration_mode
+            != Some(pasion_config::RegistrationMode::Closed)
+            && password_config.enabled()
             && account_config.password_registration_enabled,
         password_registration_contact_required: account_config
             .password_registration_contact_required,
@@ -663,6 +668,35 @@ mod tests {
     use zeroize::Zeroizing;
 
     use super::*;
+
+    #[test]
+    fn registration_mode_never_enables_a_disabled_password_channel() {
+        use pasion_config::RegistrationMode::{Closed, Open};
+        for (mode, enabled, expected) in [
+            (None, true, true),
+            (Some(Closed), true, false),
+            (Some(Open), false, false),
+            (Some(Open), true, true),
+        ] {
+            let account = AccountConfig {
+                registration_mode: mode,
+                password_registration_enabled: enabled,
+                ..Default::default()
+            };
+            let site = site_config_from_config(
+                &BrandingConfig::default(),
+                &serde_json::from_value(serde_json::json!({ "secret": "test-secret" })).unwrap(),
+                &ExperimentalConfig::default(),
+                &PasswordsConfig::default(),
+                &account,
+                &CaptchaConfig::default(),
+                &SmsConfig::default(),
+            )
+            .unwrap();
+            assert_eq!(site.password_registration_enabled, expected);
+            assert!(site.password_login_enabled);
+        }
+    }
 
     #[test]
     fn fixed_code_enables_phone_verification_without_delivery() {

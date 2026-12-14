@@ -24,6 +24,7 @@ pub struct SiteConfig {
 
     /// Whether new accounts can be created with a password
     pub password_registration_enabled: bool,
+    pub registration_mode: Option<String>,
 
     /// Whether a contact method (email/phone) must be provided during
     /// password-based sign-up
@@ -69,6 +70,7 @@ pub async fn handler(req: &mut Request, depot: &Depot) -> Result<Json<SiteConfig
     let cfg = depot.site_config()?;
 
     let resp = SiteConfig {
+        registration_mode: cfg.registration_mode(),
         server_name: cfg.server_name,
         password_login_enabled: cfg.password_login_enabled,
         password_registration_enabled: cfg.password_registration_enabled,

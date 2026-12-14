@@ -235,7 +235,9 @@ impl From<RestRouteError> for AppError {
             RestRouteError::Internal(source) => Self::internal_box(source),
             RestRouteError::LoadFailed => Self::internal(error),
             RestRouteError::InvalidToken => Self::unauthorized(error.to_string()),
-            RestRouteError::Unauthorized => Self::forbidden(error.to_string()),
+            RestRouteError::RegistrationDisabled | RestRouteError::Unauthorized => {
+                Self::forbidden(error.to_string())
+            }
             RestRouteError::NotFound => Self::not_found(error.to_string()),
             RestRouteError::RateLimited => Self::too_many_requests("rate_limited"),
             RestRouteError::BadRequest(message) => Self::bad_request(message),

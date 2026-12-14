@@ -24,6 +24,45 @@ use crate::handlers::{
 };
 
 #[tokio::test]
+async fn registration_closed_denies_self_service_but_allows_admin_provisioning() {
+    setup();
+    let pool = pasion_data::test_utils::setup_test_pool().await;
+    let mut config = crate::handlers::test_utils::test_site_config();
+    config.self_registration = Some(false);
+    config.password_registration_enabled = false;
+    let mut state = TestState::from_pool_with_site_config(pool, config)
+        .await
+        .unwrap();
+    let token = state.token_with_scope("urn:pasion:admin").await;
+    let pending = Ulid::generate();
+    for path in [
+        "/api/v1/auth/register".to_owned(),
+        format!("/api/v1/auth/register/{pending}/finish"),
+        format!("/api/v1/auth/register/{pending}/resend-verification"),
+        "/api/v1/flow/default-registration/start".to_owned(),
+        "/api/v1/flow/default-enrollment/start".to_owned(),
+    ] {
+        let response = state
+            .request(Request::post(path).json(serde_json::json!({
+                "username":"alice", "password":"example", "password_confirm":"example"
+            })))
+            .await;
+        response.assert_status(StatusCode::FORBIDDEN);
+        let body: serde_json::Value = response.json();
+        assert_eq!(body["error"], "registration_disabled");
+    }
+    let response = state
+        .request(
+            Request::post("/api/admin/v1/users")
+                .bearer(&token)
+                .json(serde_json::json!({"username":"alice"})),
+        )
+        .await;
+    response.assert_status(StatusCode::CREATED);
+    assert!(state.homeserver_admin.query_user("alice").await.is_ok());
+}
+
+#[tokio::test]
 async fn test_add_user() {
     setup();
     let pool = pasion_data::test_utils::setup_test_pool().await;

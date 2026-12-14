@@ -386,12 +386,27 @@ fn parse_flow_session_id(req: &Request) -> Result<Ulid, RouteError> {
 // POST /api/v1/flow/:slug/start
 // ---------------------------------------------------------------------------
 
+fn check_signup_flow(plan: &FlowPlan, depot: &Depot) -> Result<(), RouteError> {
+    if plan.stages.iter().any(|binding| {
+        matches!(
+            binding.stage,
+            pasion_data::flow::StageKind::UserWrite { .. }
+        )
+    }) {
+        super::register::ensure_registration_open(&super::DepotExt::site_config(depot)?)?;
+    }
+    Ok(())
+}
+
 /// Start a new flow session for the given flow slug.
 ///
 /// Creates a `FlowSession`, plans the flow, and returns the first stage
 /// challenge.
 #[endpoint]
-pub async fn start_flow(req: &mut Request) -> Result<Json<FlowResponse>, RouteError> {
+pub async fn start_flow(
+    req: &mut Request,
+    depot: &Depot,
+) -> Result<Json<FlowResponse>, RouteError> {
     let slug: String = req
         .param::<String>("slug")
         .ok_or_else(|| RouteError::BadRequest("missing flow slug".into()))?;
@@ -402,6 +417,7 @@ pub async fn start_flow(req: &mut Request) -> Result<Json<FlowResponse>, RouteEr
         resolve_flow_by_slug(&slug, &mut *rng).ok_or_else(|| RouteError::NotFound)?;
 
     let plan = FlowExecutor::plan(flow_def, bindings);
+    check_signup_flow(&plan, depot)?;
 
     let now = OffsetDateTime::now_utc();
     let session_id = new_id(now, &mut *rng);
@@ -493,6 +509,8 @@ pub async fn respond_flow(
             "flow session is no longer active".into(),
         ));
     }
+
+    check_signup_flow(plan, depot)?;
 
     // Build CAPTCHA verification context from depot if available
     let http_client = depot.get::<reqwest::Client>("http_client").ok();

@@ -3656,6 +3656,17 @@
       "description": "Knobs for user-facing account management features",
       "type": "object",
       "properties": {
+        "registration_mode": {
+          "description": "Closed blocks password, upstream and enrollment signup, including pending sessions.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RegistrationMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "email_change_allowed": {
           "description": "Whether users can update their own email address (default: `true`)",
           "type": "boolean"
@@ -3708,6 +3719,21 @@
           ]
         }
       }
+    },
+    "RegistrationMode": {
+      "description": "Global ceiling on self-service signup. Omission preserves channel-specific policy.",
+      "oneOf": [
+        {
+          "description": "Keep existing channel restrictions.",
+          "type": "string",
+          "const": "open"
+        },
+        {
+          "description": "Block all self-service account creation.",
+          "type": "string",
+          "const": "closed"
+        }
+      ]
     },
     "ExperimentalConfig": {
       "description": "Experimental feature flags -- change at your own risk",

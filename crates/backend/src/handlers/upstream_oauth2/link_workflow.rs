@@ -40,6 +40,9 @@ const DEFAULT_AVATAR_TEMPLATE: &str = "{{ user.picture }}";
 
 #[derive(Debug, Error)]
 pub enum UpstreamLinkWorkflowError {
+    #[error("registration_disabled")]
+    RegistrationDisabled,
+
     #[error("missing upstream session cookie")]
     MissingCookie,
 
@@ -402,6 +405,9 @@ pub async fn submit_upstream_link_action(
         }
 
         (None, None, UpstreamLinkAction::Register(action)) => {
+            if site_config.self_registration == Some(false) {
+                return Err(UpstreamLinkWorkflowError::RegistrationDisabled.into());
+            }
             let provider = repo
                 .upstream_oauth_provider()
                 .lookup(link.provider_id)
@@ -547,6 +553,11 @@ async fn load_upstream_registration_screen(
         }
     };
 
+    // A conflict may have resolved to an existing identity above. Only the
+    // remaining paths create a new identity (automatic or confirmed).
+    if site_config.self_registration == Some(false) {
+        return Err(UpstreamLinkWorkflowError::RegistrationDisabled);
+    }
     if provider.claims_imports.skip_confirmation {
         let Some(ref localpart) = localpart else {
             return Err(UpstreamLinkWorkflowError::Internal(AnyhowError::msg(

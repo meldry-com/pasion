@@ -141,6 +141,9 @@ where
 
 #[derive(thiserror::Error, Debug)]
 pub enum RouteError {
+    #[error("registration_disabled")]
+    RegistrationDisabled,
+
     #[error(transparent)]
     Internal(Box<dyn std::error::Error + Send + Sync + 'static>),
 
@@ -168,6 +171,10 @@ impl_from_error_for_route!(self::RouteError: RepositoryError);
 impl Scribe for RouteError {
     fn render(self, res: &mut Response) {
         match self {
+            Self::RegistrationDisabled => {
+                res.status_code(StatusCode::FORBIDDEN);
+                res.render(Json(serde_json::json!({"error": "registration_disabled"})));
+            }
             Self::Internal(_) | Self::LoadFailed => {
                 res.status_code(StatusCode::INTERNAL_SERVER_ERROR);
                 res.render(Json(serde_json::json!({"error": "internal_error"})));

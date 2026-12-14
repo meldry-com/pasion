@@ -315,6 +315,12 @@ account:
   # This should be in sync with the policy in the homeserver configuration.
   displayname_change_allowed: true
 
+  # Optional global policy. "closed" also blocks upstream sign-up, enrollment
+  # and completion of pending registrations. Existing users can still sign in
+  # and administrators can provision users. "open" respects channel settings.
+  # Omit this key to retain legacy behavior.
+  # registration_mode: closed
+
   # Whether to enable self-service password registration
   #
   # Defaults to `false`.
