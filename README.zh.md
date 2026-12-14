@@ -32,7 +32,7 @@ mv pasion /usr/local/bin/
 
 **Docker**
 
-每次发布 GitHub Release 后，多架构镜像（`linux/amd64`、`linux/arm64`）会自动同步发布到 [Docker Hub](https://hub.docker.com/r/meldry/pasion) 和 GHCR（`ghcr.io/meldry-com/pasion`）。`main` 分支开发快照（`edge`、`main`、`sha-<short>`）仅发布到 GHCR，且不会覆盖 `latest`。
+每次推送 `v*` Git 标签或发布 GitHub Release 后，多架构镜像（`linux/amd64`、`linux/arm64`）会自动同步发布到 [Docker Hub](https://hub.docker.com/r/meldry/pasion) 和 GHCR（`ghcr.io/meldry-com/pasion`）。`main` 分支开发快照（`edge`、`main`、`sha-<short>`）仅发布到 GHCR，且不会覆盖 `latest`。
 
 ```bash
 # 正式稳定版本（Docker Hub 或 GHCR）
