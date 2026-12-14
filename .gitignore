@@ -19,3 +19,4 @@ config.dev.yaml
 .sqlx
 *.py
 !crates/jose/tests/openssl_compat.py
+!.github/scripts/*.py

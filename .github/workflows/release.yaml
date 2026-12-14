@@ -175,11 +175,11 @@ jobs:
 
       - name: Authenticate with GitHub Container Registry
         if: github.event_name != 'pull_request' && steps.publish_ref.outputs.publish == 'true'
-        uses: docker/login-action@v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          DOCKER_REGISTRY: ghcr.io
+          DOCKER_USERNAME: ${{ github.repository_owner }}
+          DOCKER_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/docker-login.py
 
       - name: Check Docker Hub credentials
         if: steps.publish_ref.outputs.publish == 'true'
@@ -200,11 +200,11 @@ jobs:
 
       - name: Authenticate with Docker Hub
         if: github.event_name != 'pull_request' && steps.publish_ref.outputs.publish == 'true' && steps.dockerhub.outputs.enabled == 'true'
-        uses: docker/login-action@v4.8.0
-        with:
-          registry: docker.io
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        env:
+          DOCKER_REGISTRY: docker.io
+          DOCKER_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: python3 .github/scripts/docker-login.py
 
       - name: Compute per-architecture tags
         if: github.event_name == 'pull_request' || steps.publish_ref.outputs.publish == 'true'
@@ -268,6 +268,12 @@ jobs:
           fi
           docker run --rm "$image" --version
 
+      - name: Log out of container registries
+        if: always() && github.event_name != 'pull_request' && steps.publish_ref.outputs.publish == 'true'
+        run: |
+          docker logout ghcr.io || true
+          docker logout docker.io || true
+
   build-image:
     name: Publish container image manifests
     runs-on: ubuntu-24.04
@@ -314,11 +320,11 @@ jobs:
 
       - name: Authenticate with GitHub Container Registry
         if: steps.publish_ref.outputs.publish == 'true'
-        uses: docker/login-action@v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          DOCKER_REGISTRY: ghcr.io
+          DOCKER_USERNAME: ${{ github.repository_owner }}
+          DOCKER_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/docker-login.py
 
       - name: Check Docker Hub credentials
         if: steps.publish_ref.outputs.publish == 'true'
@@ -339,11 +345,11 @@ jobs:
 
       - name: Authenticate with Docker Hub
         if: steps.publish_ref.outputs.publish == 'true' && steps.dockerhub.outputs.enabled == 'true'
-        uses: docker/login-action@v4.8.0
-        with:
-          registry: docker.io
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        env:
+          DOCKER_REGISTRY: docker.io
+          DOCKER_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: python3 .github/scripts/docker-login.py
 
       - name: Publish release multi-arch manifests
         if: steps.publish_ref.outputs.publish == 'true'
@@ -429,6 +435,12 @@ jobs:
         run: |-
           cosign sign --yes \
             "$IMAGE@$REGULAR_DIGEST"
+
+      - name: Log out of container registries
+        if: always() && steps.publish_ref.outputs.publish == 'true'
+        run: |
+          docker logout ghcr.io || true
+          docker logout docker.io || true
 
   # -- Tagged release --
 
