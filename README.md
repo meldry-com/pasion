@@ -53,10 +53,14 @@ mv pasion /usr/local/bin/
 
 **Docker**
 
-Pull the same Linux amd64 and arm64 images from [Docker Hub](https://hub.docker.com/r/meldry/pasion) or GHCR (`ghcr.io/meldry-com/pasion`).
+Multi-architecture (`linux/amd64`, `linux/arm64`) release images are published to both [Docker Hub](https://hub.docker.com/r/meldry/pasion) and GHCR (`ghcr.io/meldry-com/pasion`) whenever a GitHub Release is published. `main` branch development snapshots (`edge`, `main`, `sha-<short>`) are published to GHCR only and do not overwrite `latest`.
 
 ```bash
-docker pull docker.io/meldry/pasion:latest
+# Stable release (Docker Hub or GHCR)
+docker pull docker.io/meldry/pasion:1.8.0
+
+# Latest main branch snapshot (GHCR only, recommended before first stable release)
+docker pull ghcr.io/meldry-com/pasion:edge
 ```
 
 **From Source**

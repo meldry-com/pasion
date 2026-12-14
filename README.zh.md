@@ -32,10 +32,14 @@ mv pasion /usr/local/bin/
 
 **Docker**
 
-可从 [Docker Hub](https://hub.docker.com/r/meldry/pasion) 或 GHCR（`ghcr.io/meldry-com/pasion`）拉取相同的 Linux amd64 和 arm64 镜像。
+每次发布 GitHub Release 后，多架构镜像（`linux/amd64`、`linux/arm64`）会自动同步发布到 [Docker Hub](https://hub.docker.com/r/meldry/pasion) 和 GHCR（`ghcr.io/meldry-com/pasion`）。`main` 分支开发快照（`edge`、`main`、`sha-<short>`）仅发布到 GHCR，且不会覆盖 `latest`。
 
 ```bash
-docker pull docker.io/meldry/pasion:latest
+# 正式稳定版本（Docker Hub 或 GHCR）
+docker pull docker.io/meldry/pasion:1.8.0
+
+# 主分支最新开发快照（仅 GHCR，首个正式版发布前或跟踪 main 时推荐）
+docker pull ghcr.io/meldry-com/pasion:edge
 ```
 
 **从源码编译**

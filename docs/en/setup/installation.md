@@ -42,13 +42,13 @@ curl -sL "$URL" | tar xzC /path/to/mas
 
 ## Using the Docker image
 
-Pull the same Linux amd64 and arm64 images from [Docker Hub](https://hub.docker.com/r/meldry/pasion) or GHCR (`ghcr.io/meldry-com/pasion`).
+Multi-architecture (`linux/amd64`, `linux/arm64`) release images are published to [Docker Hub](https://hub.docker.com/r/meldry/pasion) and GHCR (`ghcr.io/meldry-com/pasion`) whenever a GitHub Release is published:
 
 ```sh
-docker pull docker.io/meldry/pasion:latest
+docker pull docker.io/meldry/pasion:1.8.0
 ```
 
-For a stable release, use its version without the leading `v`. Use `main` for the main branch or `sha-<12-character commit SHA>` for a specific build. Both main builds and stable releases update `latest`.
+For a stable release, use its version without the leading `v` (or `:latest` for the highest stable GitHub Release). `main` branch development snapshots (`edge`, `main`, and `sha-<7-character commit SHA>`) are published to GHCR only (`ghcr.io/meldry-com/pasion:edge`) and do not update `latest`.
 
 The image can also be built from the source:
 

@@ -41,11 +41,21 @@ This workflow has three meaningful inputs:
 
 ### Container publication
 
-The [release workflow](https://github.com/meldry-com/pasion/actions/workflows/release.yaml) builds Linux amd64 and arm64 images after the quality checks pass. Pull requests build and smoke-test the images locally on the runners. Pushes to `main`, `release/**` and `v*` tags publish multi-architecture images to `ghcr.io/meldry-com/pasion` and [Docker Hub](https://hub.docker.com/r/meldry/pasion).
+The [release workflow](https://github.com/meldry-com/pasion/actions/workflows/release.yaml) builds Linux amd64 and arm64 images after the quality checks pass:
 
-Configure the Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` for an account with push access to `meldry/pasion` on Docker Hub. If both secrets are absent, publication continues to GHCR and the workflow emits a warning. Configuring only one secret fails the build.
+- **Pull requests**: build and smoke-test the images locally on the runners without pushing.
+- **Branch snapshots (`main`, `release/**`)**: publish multi-architecture snapshot images to **GHCR only** (`ghcr.io/meldry-com/pasion`). `main` builds publish `edge`, `main`, and `sha-<7-character commit SHA>` without updating `latest`.
+- **GitHub Releases (`release: published` or `workflow_dispatch` with `release_tag`)**: publish identical multi-architecture images to both [Docker Hub](https://hub.docker.com/r/meldry/pasion) (`docker.io/meldry/pasion`) and GHCR (`ghcr.io/meldry-com/pasion`).
 
-Every published build gets a `sha-<12-character commit SHA>` tag. Main builds also update `main` and `latest`. Stable version tags such as `v1.2.3` update `1.2.3`, `1.2`, `1` and `latest`. Pre-releases get the full version without the leading `v`. The workflow inspects every final Docker Hub tag for both architectures and runs the commit-tagged image with `--version` before drafting a tagged GitHub release.
+Configure the Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (using a Docker Hub Access Token with Read & Write access to `meldry/pasion`). Release publishing strictly requires both secrets and fails explicitly if credentials are missing, authentication fails, or pushing fails.
+
+Image version tags strip the leading `v` per Docker / OCI convention:
+
+- Stable `>= 1.0` releases such as `v1.2.3` publish `1.2.3`, `1.2`, `1`, `sha-<short>`, and `latest` (floating tags `1.2`, `1`, and `latest` are guarded against SemVer regression on older branch backports and respect GitHub's `make_latest` setting).
+- Stable `0.x` releases such as `v0.2.0` publish `0.2.0`, `0.2`, `sha-<short>`, and `latest` (without a floating `0` tag).
+- Pre-releases (e.g. `v1.2.3-rc.1` or releases marked as pre-release) publish `1.2.3-rc.1` and `sha-<short>` without updating floating minor/major tags or `latest`.
+
+The workflow inspects every published GHCR and Docker Hub tag for both `linux/amd64` and `linux/arm64` manifests, performs an anonymous `docker pull` and `--version` smoke test against Docker Hub on release runs, signs the GHCR manifest with Cosign, and appends pull commands and digests to the GitHub Release notes.
 
 ## Changelog generation
 

@@ -1,18 +1,25 @@
 name: Build and Release Pipeline
 
 on:
+  release:
+    types: [published]
+
   push:
     branches:
       - main
       - "release/**"
-    tags:
-      - "v*"
 
   pull_request:
     branches:
       - main
 
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing GitHub Release tag to publish to Docker Hub and GHCR (e.g. v1.8.0). Leave empty to publish a GHCR snapshot."
+        required: false
+        default: ""
+        type: string
 
 env:
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
@@ -22,25 +29,299 @@ env:
   IMAGE: ghcr.io/${{ github.repository }}
   BUILDCACHE: ghcr.io/${{ github.repository }}
   DOCKERHUB_IMAGE: docker.io/meldry/pasion
+  DOCKERHUB_DISPLAY_IMAGE: meldry/pasion
 
 concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
+  group: build-${{ github.event_name }}-${{ github.event.release.tag_name || inputs.release_tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
-  # Run the same checks against this workflow's exact checkout, including tags
-  # and manual runs. No registry writes happen before this gate succeeds.
+  # Run the same checks against this workflow's exact checkout, including
+  # releases and manual runs. No registry writes happen before this gate succeeds.
   quality:
     name: Verify release quality
     uses: ./.github/workflows/ci.yaml
     permissions:
       contents: read
 
+  # -- Publish mode & tag resolution --
+
+  prepare-image-build:
+    name: Resolve container image tags
+    runs-on: ubuntu-24.04
+
+    outputs:
+      is_release: ${{ steps.tags.outputs.is_release }}
+      should_push: ${{ steps.tags.outputs.should_push }}
+      publish_ghcr: ${{ steps.tags.outputs.publish_ghcr }}
+      publish_dockerhub: ${{ steps.tags.outputs.publish_dockerhub }}
+      release_tag: ${{ steps.tags.outputs.release_tag }}
+      is_prerelease: ${{ steps.tags.outputs.is_prerelease }}
+      updates_latest: ${{ steps.tags.outputs.updates_latest }}
+      has_stable_release: ${{ steps.tags.outputs.has_stable_release }}
+      target_ref: ${{ steps.tags.outputs.target_ref }}
+      target_sha: ${{ steps.tags.outputs.target_sha }}
+      primary_tag: ${{ steps.tags.outputs.primary_tag }}
+      oci_version: ${{ steps.tags.outputs.oci_version }}
+      regular_suffixes: ${{ steps.tags.outputs.regular_suffixes }}
+      source_suffix: ${{ steps.tags.outputs.source_suffix }}
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Compute publish mode and Docker tag suffixes
+        id: tags
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RELEASE_TAG: ${{ github.event.release.tag_name }}
+          EVENT_RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          GITHUB_REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          GITHUB_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          is_release="false"
+          should_push="false"
+          publish_ghcr="false"
+          publish_dockerhub="false"
+          release_tag=""
+          is_prerelease="false"
+          target_ref="$GITHUB_REF"
+          target_sha="$GITHUB_SHA"
+
+          if [ "$EVENT_NAME" = "release" ]; then
+            is_release="true"
+            should_push="true"
+            publish_ghcr="true"
+            publish_dockerhub="true"
+            release_tag="$EVENT_RELEASE_TAG"
+            is_prerelease="${EVENT_RELEASE_PRERELEASE:-false}"
+            target_ref="refs/tags/${release_tag}"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_RELEASE_TAG" ]; then
+            release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${INPUT_RELEASE_TAG}")" || {
+              echo "::error::GitHub Release for tag '${INPUT_RELEASE_TAG}' was not found." >&2
+              exit 1
+            }
+
+            is_draft="$(printf '%s' "$release_json" | python3 -c 'import json, sys; print(str(bool(json.load(sys.stdin).get("draft", False))).lower())')"
+            if [ "$is_draft" = "true" ]; then
+              echo "::error::GitHub Release '${INPUT_RELEASE_TAG}' is a draft and cannot be published." >&2
+              exit 1
+            fi
+
+            is_release="true"
+            should_push="true"
+            publish_ghcr="true"
+            publish_dockerhub="true"
+            release_tag="$(printf '%s' "$release_json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])')"
+            is_prerelease="$(printf '%s' "$release_json" | python3 -c 'import json, sys; print(str(bool(json.load(sys.stdin).get("prerelease", False))).lower())')"
+            target_ref="refs/tags/${release_tag}"
+          elif [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            should_push="true"
+            publish_ghcr="true"
+          fi
+
+          if [ "$is_release" = "true" ]; then
+            if [ -z "$release_tag" ] || ! printf '%s' "$release_tag" | grep -Eq '^[A-Za-z0-9._-]+$'; then
+              echo "::error::Invalid release tag '${release_tag}'." >&2
+              exit 1
+            fi
+
+            if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+              echo "::error::Both DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets are required for release publishing." >&2
+              exit 1
+            fi
+
+            resolved_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/${release_tag}" --jq '.sha')" || {
+              echo "::error::Failed to resolve commit SHA for tag '${release_tag}'." >&2
+              exit 1
+            }
+            target_sha="$resolved_sha"
+          fi
+
+          is_latest_release="false"
+          is_latest_major="false"
+          is_latest_minor="false"
+          has_stable_release="false"
+
+          if [ "$should_push" = "true" ]; then
+            latest_release_json=""
+            if latest_release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" 2>/dev/null)"; then
+              has_stable_release="true"
+            fi
+
+            if [ "$is_release" = "true" ] && [ "$is_prerelease" != "true" ] && printf '%s' "$release_tag" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+$'; then
+              has_stable_release="true"
+              all_releases_json="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases" 2>/dev/null || echo '[]')"
+              eval "$(
+                RELEASE_TAG="$release_tag" \
+                LATEST_JSON="$latest_release_json" \
+                ALL_JSON="$all_releases_json" \
+                python3 - <<'PY'
+          import json
+          import os
+          import re
+
+          semver_re = re.compile(r"^v?([0-9]+)\.([0-9]+)\.([0-9]+)$")
+
+          def parse_semver(tag: str):
+              m = semver_re.match(tag or "")
+              return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+
+          release_tag = os.environ["RELEASE_TAG"]
+          current_sv = parse_semver(release_tag)
+          if current_sv is None:
+              print("is_latest_release=false")
+              print("is_latest_major=false")
+              print("is_latest_minor=false")
+              raise SystemExit(0)
+
+          latest_raw = os.environ.get("LATEST_JSON", "").strip()
+          latest_tag = ""
+          if latest_raw:
+              try:
+                  latest_obj = json.loads(latest_raw)
+                  if isinstance(latest_obj, dict) and not latest_obj.get("draft") and not latest_obj.get("prerelease"):
+                      latest_tag = str(latest_obj.get("tag_name") or "")
+              except json.JSONDecodeError:
+                  latest_tag = ""
+
+          releases = []
+          try:
+              loaded = json.loads(os.environ.get("ALL_JSON", "[]") or "[]")
+              if isinstance(loaded, list):
+                  for item in loaded:
+                      if isinstance(item, list):
+                          releases.extend(item)
+                      elif isinstance(item, dict):
+                          releases.append(item)
+          except json.JSONDecodeError:
+              pass
+
+          max_overall = current_sv
+          max_major = current_sv
+          max_minor = current_sv
+          for rel in releases:
+              if not isinstance(rel, dict) or rel.get("draft") or rel.get("prerelease"):
+                  continue
+              sv = parse_semver(str(rel.get("tag_name") or ""))
+              if sv is None:
+                  continue
+              if sv > max_overall:
+                  max_overall = sv
+              if sv[0] == current_sv[0] and sv > max_major:
+                  max_major = sv
+              if sv[0] == current_sv[0] and sv[1] == current_sv[1] and sv > max_minor:
+                  max_minor = sv
+
+          matches_github_latest = (not latest_tag) or (latest_tag == release_tag)
+          is_latest_release = current_sv >= max_overall and matches_github_latest
+          is_latest_major = current_sv[0] >= 1 and current_sv >= max_major
+          is_latest_minor = current_sv >= max_minor
+
+          print(f"is_latest_release={str(is_latest_release).lower()}")
+          print(f"is_latest_major={str(is_latest_major).lower()}")
+          print(f"is_latest_minor={str(is_latest_minor).lower()}")
+          PY
+              )"
+            fi
+          fi
+
+          short_sha="${target_sha:0:7}"
+          source_suffix="sha-${short_sha}"
+          regular_suffixes=()
+          primary_tag=""
+          oci_version=""
+          updates_latest="false"
+
+          if [ "$is_release" = "true" ]; then
+            if [[ "$release_tag" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              major="${BASH_REMATCH[1]}"
+              minor="${BASH_REMATCH[2]}"
+              patch="${BASH_REMATCH[3]}"
+              version="${major}.${minor}.${patch}"
+              regular_suffixes+=("$version")
+              primary_tag="$version"
+              oci_version="$version"
+
+              if [ "$is_prerelease" != "true" ]; then
+                if [ "$is_latest_minor" = "true" ]; then
+                  regular_suffixes+=("${major}.${minor}")
+                fi
+                if [ "$is_latest_major" = "true" ] && [ "$((10#$major))" -ge 1 ]; then
+                  regular_suffixes+=("$major")
+                fi
+                regular_suffixes+=("$source_suffix")
+                if [ "$is_latest_release" = "true" ]; then
+                  regular_suffixes+=("latest")
+                  updates_latest="true"
+                fi
+              else
+                regular_suffixes+=("$source_suffix")
+              fi
+            elif [[ "$release_tag" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+)-([0-9A-Za-z.-]+)$ ]]; then
+              major="${BASH_REMATCH[1]}"
+              minor="${BASH_REMATCH[2]}"
+              patch="${BASH_REMATCH[3]}"
+              prerelease="${BASH_REMATCH[4]}"
+              version="${major}.${minor}.${patch}-${prerelease}"
+              regular_suffixes+=("$version" "$source_suffix")
+              primary_tag="$version"
+              oci_version="$version"
+            else
+              regular_suffixes+=("$release_tag" "$source_suffix")
+              primary_tag="$release_tag"
+              oci_version="$release_tag"
+            fi
+          elif [ "$should_push" = "true" ]; then
+            safe_ref="$(printf '%s' "$REF_NAME" | sed 's/[^A-Za-z0-9._-]/-/g')"
+            if [ "$safe_ref" = "main" ]; then
+              regular_suffixes+=("edge" "main" "$source_suffix")
+            else
+              regular_suffixes+=("$safe_ref" "$source_suffix")
+            fi
+            primary_tag="$source_suffix"
+            oci_version="$source_suffix"
+          else
+            regular_suffixes+=("pr-${PR_NUMBER:-local}")
+            primary_tag="pr-${PR_NUMBER:-local}"
+            oci_version="pr-${PR_NUMBER:-local}"
+          fi
+
+          {
+            echo "is_release=${is_release}"
+            echo "should_push=${should_push}"
+            echo "publish_ghcr=${publish_ghcr}"
+            echo "publish_dockerhub=${publish_dockerhub}"
+            echo "release_tag=${release_tag}"
+            echo "is_prerelease=${is_prerelease}"
+            echo "updates_latest=${updates_latest}"
+            echo "has_stable_release=${has_stable_release}"
+            echo "target_ref=${target_ref}"
+            echo "target_sha=${target_sha}"
+            echo "primary_tag=${primary_tag}"
+            echo "oci_version=${oci_version}"
+            echo "source_suffix=${source_suffix}"
+            echo "regular_suffixes<<EOF"
+            printf "%s\n" "${regular_suffixes[@]}" | awk '!seen[$0]++'
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
   # -- Version computation --
 
   compute-version:
     name: Derive version from git tags
     runs-on: ubuntu-24.04
+    needs:
+      - prepare-image-build
 
     permissions:
       contents: read
@@ -53,6 +334,7 @@ jobs:
       - name: Fetch repository with full history
         uses: actions/checkout@v7
         with:
+          ref: ${{ needs.prepare-image-build.outputs.target_sha }}
           # Full clone required for accurate git describe output
           fetch-depth: 0
 
@@ -63,64 +345,6 @@ jobs:
           echo "timestamp=$(git log -1 --format=%ct)" >> $GITHUB_OUTPUT
 
   # -- Container image --
-
-  prepare-image-build:
-    name: Resolve container image tags
-    runs-on: ubuntu-24.04
-
-    outputs:
-      regular_suffixes: ${{ steps.tags.outputs.regular_suffixes }}
-      source_suffix: ${{ steps.tags.outputs.source_suffix }}
-
-    permissions:
-      contents: read
-
-    steps:
-      - name: Compute Docker tag suffixes
-        id: tags
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          GITHUB_SHA: ${{ github.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-
-          ref_name="${{ github.ref_name }}"
-          ref_type="${{ github.ref_type }}"
-          short_sha="${GITHUB_SHA:0:12}"
-          safe_ref="${ref_name//\//-}"
-
-          regular_suffixes=("sha-${short_sha}")
-
-          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "${PR_NUMBER:-}" ]; then
-            regular_suffixes+=("pr-${PR_NUMBER}")
-          else
-            if [ "$ref_type" = "branch" ]; then
-              regular_suffixes+=("$safe_ref")
-
-              if [ "$safe_ref" = "main" ]; then
-                regular_suffixes+=("latest")
-              fi
-            fi
-
-            if [ "$ref_type" = "tag" ] && [[ "$ref_name" == v* ]]; then
-              version="${ref_name#v}"
-              regular_suffixes+=("$version")
-
-              if [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-                major="${BASH_REMATCH[1]}"
-                minor="${BASH_REMATCH[2]}"
-                regular_suffixes+=("${major}.${minor}" "${major}" "latest")
-              fi
-            fi
-          fi
-
-          {
-            echo "regular_suffixes<<EOF"
-            printf "%s\n" "${regular_suffixes[@]}" | awk '!seen[$0]++'
-            echo "EOF"
-            echo "source_suffix=sha-${short_sha}"
-          } >> "$GITHUB_OUTPUT"
 
   build-image-arch:
     name: Build and publish container image (${{ matrix.arch }})
@@ -153,16 +377,18 @@ jobs:
       - name: Fetch repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.prepare-image-build.outputs.target_sha }}
           persist-credentials: false
 
-      # Each architecture writes moving aliases before the final manifest job.
+      # Each architecture writes per-arch images before the final manifest job.
       # Keep the existing cancellation policy, but reject an already-stale rerun.
       - name: Check branch image publication ref
         if: github.event_name != 'pull_request'
         id: publish_ref
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_REF: ${{ needs.prepare-image-build.outputs.target_ref }}
+          GITHUB_SHA: ${{ needs.prepare-image-build.outputs.target_sha }}
         run: python3 .github/scripts/check-publish-ref.py
 
       - name: Configure Docker Buildx
@@ -174,32 +400,27 @@ jobs:
               mirrors = ["mirror.gcr.io"]
 
       - name: Authenticate with GitHub Container Registry
-        if: github.event_name != 'pull_request' && steps.publish_ref.outputs.publish == 'true'
+        if: github.event_name != 'pull_request' && steps.publish_ref.outputs.publish == 'true' && needs.prepare-image-build.outputs.publish_ghcr == 'true'
         env:
           DOCKER_REGISTRY: ghcr.io
           DOCKER_USERNAME: ${{ github.repository_owner }}
           DOCKER_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: python3 .github/scripts/docker-login.py
 
-      - name: Check Docker Hub credentials
-        if: steps.publish_ref.outputs.publish == 'true'
-        id: dockerhub
+      - name: Verify Docker Hub credentials for release
+        if: github.event_name != 'pull_request' && steps.publish_ref.outputs.publish == 'true' && needs.prepare-image-build.outputs.publish_dockerhub == 'true'
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          elif [ -n "$DOCKERHUB_USERNAME" ] || [ -n "$DOCKERHUB_TOKEN" ]; then
-            echo "Both DOCKERHUB_USERNAME and DOCKERHUB_TOKEN must be configured" >&2
+          set -euo pipefail
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::Both DOCKERHUB_USERNAME and DOCKERHUB_TOKEN must be configured for release publishing." >&2
             exit 1
-          else
-            echo "::warning::Skipping Docker Hub publication because DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are absent. Publishing to GHCR only."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Authenticate with Docker Hub
-        if: github.event_name != 'pull_request' && steps.publish_ref.outputs.publish == 'true' && steps.dockerhub.outputs.enabled == 'true'
+        if: github.event_name != 'pull_request' && steps.publish_ref.outputs.publish == 'true' && needs.prepare-image-build.outputs.publish_dockerhub == 'true'
         env:
           DOCKER_REGISTRY: docker.io
           DOCKER_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -210,20 +431,24 @@ jobs:
         if: github.event_name == 'pull_request' || steps.publish_ref.outputs.publish == 'true'
         id: arch-tags
         env:
-          FINAL_SUFFIXES: ${{ needs.prepare-image-build.outputs.regular_suffixes }}
-          DOCKERHUB_ENABLED: ${{ steps.dockerhub.outputs.enabled }}
+          EVENT_NAME: ${{ github.event_name }}
+          PRIMARY_TAG: ${{ needs.prepare-image-build.outputs.primary_tag }}
+          SOURCE_SUFFIX: ${{ needs.prepare-image-build.outputs.source_suffix }}
+          PUBLISH_DOCKERHUB: ${{ needs.prepare-image-build.outputs.publish_dockerhub }}
         run: |
           set -euo pipefail
 
+          ghcr_image="$(printf '%s' "$IMAGE" | tr '[:upper:]' '[:lower:]')"
           release_tags=()
 
-          while IFS= read -r suffix; do
-            [ -n "$suffix" ] || continue
-            release_tags+=("${IMAGE}:${suffix}-${{ matrix.arch }}")
-            if [ "$DOCKERHUB_ENABLED" = "true" ]; then
-              release_tags+=("${DOCKERHUB_IMAGE}:${suffix}-${{ matrix.arch }}")
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            release_tags+=("${ghcr_image}:${PRIMARY_TAG}-${{ matrix.arch }}")
+          else
+            release_tags+=("${ghcr_image}:${SOURCE_SUFFIX}-${{ matrix.arch }}")
+            if [ "$PUBLISH_DOCKERHUB" = "true" ]; then
+              release_tags+=("${DOCKERHUB_IMAGE}:${SOURCE_SUFFIX}-${{ matrix.arch }}")
             fi
-          done <<< "$FINAL_SUFFIXES"
+          fi
 
           {
             echo "release<<EOF"
@@ -245,6 +470,10 @@ jobs:
           sbom: false
           build-args: |
             VERGEN_GIT_DESCRIBE=${{ needs.compute-version.outputs.describe }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.prepare-image-build.outputs.target_sha }}
+            org.opencontainers.image.version=${{ needs.prepare-image-build.outputs.oci_version }}
           tags: ${{ steps.arch-tags.outputs.release }}
           cache-from: type=registry,ref=${{ env.BUILDCACHE }}:buildcache-${{ matrix.arch }}
           cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}:buildcache-{1},mode=max', env.BUILDCACHE, matrix.arch) || '' }}
@@ -284,7 +513,11 @@ jobs:
 
     outputs:
       digest: ${{ steps.publish.outputs.digest }}
+      dockerhub_digest: ${{ steps.publish.outputs.dockerhub_digest }}
+      ghcr_repo: ${{ steps.publish.outputs.ghcr_repo }}
       tags_text: ${{ steps.publish.outputs.tags_text }}
+      ghcr_tags: ${{ steps.publish.outputs.ghcr_tags }}
+      dockerhub_tags: ${{ steps.publish.outputs.dockerhub_tags }}
 
     permissions:
       contents: read
@@ -295,7 +528,7 @@ jobs:
       - name: Fetch repository for publication ref check
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.prepare-image-build.outputs.target_sha }}
           persist-credentials: false
 
       # Recheck after both architecture builds; their earlier checks can age.
@@ -304,6 +537,8 @@ jobs:
         id: publish_ref
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_REF: ${{ needs.prepare-image-build.outputs.target_ref }}
+          GITHUB_SHA: ${{ needs.prepare-image-build.outputs.target_sha }}
         run: python3 .github/scripts/check-publish-ref.py
 
       - name: Set up Cosign
@@ -319,32 +554,27 @@ jobs:
               mirrors = ["mirror.gcr.io"]
 
       - name: Authenticate with GitHub Container Registry
-        if: steps.publish_ref.outputs.publish == 'true'
+        if: steps.publish_ref.outputs.publish == 'true' && needs.prepare-image-build.outputs.publish_ghcr == 'true'
         env:
           DOCKER_REGISTRY: ghcr.io
           DOCKER_USERNAME: ${{ github.repository_owner }}
           DOCKER_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: python3 .github/scripts/docker-login.py
 
-      - name: Check Docker Hub credentials
-        if: steps.publish_ref.outputs.publish == 'true'
-        id: dockerhub
+      - name: Verify Docker Hub credentials for release
+        if: steps.publish_ref.outputs.publish == 'true' && needs.prepare-image-build.outputs.publish_dockerhub == 'true'
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          elif [ -n "$DOCKERHUB_USERNAME" ] || [ -n "$DOCKERHUB_TOKEN" ]; then
-            echo "Both DOCKERHUB_USERNAME and DOCKERHUB_TOKEN must be configured" >&2
+          set -euo pipefail
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::Both DOCKERHUB_USERNAME and DOCKERHUB_TOKEN must be configured for release publishing." >&2
             exit 1
-          else
-            echo "::warning::Skipping Docker Hub publication because DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are absent. Publishing to GHCR only."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Authenticate with Docker Hub
-        if: steps.publish_ref.outputs.publish == 'true' && steps.dockerhub.outputs.enabled == 'true'
+        if: steps.publish_ref.outputs.publish == 'true' && needs.prepare-image-build.outputs.publish_dockerhub == 'true'
         env:
           DOCKER_REGISTRY: docker.io
           DOCKER_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -357,13 +587,18 @@ jobs:
         env:
           FINAL_SUFFIXES: ${{ needs.prepare-image-build.outputs.regular_suffixes }}
           SOURCE_SUFFIX: ${{ needs.prepare-image-build.outputs.source_suffix }}
+          PRIMARY_TAG: ${{ needs.prepare-image-build.outputs.primary_tag }}
+          PUBLISH_DOCKERHUB: ${{ needs.prepare-image-build.outputs.publish_dockerhub }}
         run: |
           set -euo pipefail
 
+          IMAGE="$(printf '%s' "$IMAGE" | tr '[:upper:]' '[:lower:]')"
           args=()
+          ghcr_tags=()
           while IFS= read -r suffix; do
             [ -n "$suffix" ] || continue
             args+=("-t" "${IMAGE}:${suffix}")
+            ghcr_tags+=("${IMAGE}:${suffix}")
           done <<< "$FINAL_SUFFIXES"
 
           docker buildx imagetools create \
@@ -371,63 +606,116 @@ jobs:
             "${IMAGE}:${SOURCE_SUFFIX}-amd64" \
             "${IMAGE}:${SOURCE_SUFFIX}-arm64"
 
-          if [ "${{ steps.dockerhub.outputs.enabled }}" = "true" ]; then
+          dockerhub_tags=()
+          dockerhub_digest=""
+          if [ "$PUBLISH_DOCKERHUB" = "true" ]; then
             hub_args=()
             while IFS= read -r suffix; do
               [ -n "$suffix" ] || continue
               hub_args+=("-t" "${DOCKERHUB_IMAGE}:${suffix}")
+              dockerhub_tags+=("${DOCKERHUB_IMAGE}:${suffix}")
             done <<< "$FINAL_SUFFIXES"
 
             docker buildx imagetools create \
               "${hub_args[@]}" \
               "${DOCKERHUB_IMAGE}:${SOURCE_SUFFIX}-amd64" \
               "${DOCKERHUB_IMAGE}:${SOURCE_SUFFIX}-arm64"
+
+            dockerhub_digest="$(docker buildx imagetools inspect "${DOCKERHUB_IMAGE}:${PRIMARY_TAG}" | awk '/Digest:/ { print $2; exit }')"
+            if [ -z "$dockerhub_digest" ]; then
+              echo "Failed to determine manifest digest for ${DOCKERHUB_IMAGE}:${PRIMARY_TAG}" >&2
+              exit 1
+            fi
           fi
 
-          digest="$(docker buildx imagetools inspect "${IMAGE}:${SOURCE_SUFFIX}" | awk '/Digest:/ { print $2; exit }')"
+          digest="$(docker buildx imagetools inspect "${IMAGE}:${PRIMARY_TAG}" | awk '/Digest:/ { print $2; exit }')"
           if [ -z "$digest" ]; then
-            echo "Failed to determine manifest digest for ${IMAGE}:${SOURCE_SUFFIX}" >&2
+            echo "Failed to determine manifest digest for ${IMAGE}:${PRIMARY_TAG}" >&2
             exit 1
           fi
 
           {
+            echo "ghcr_repo=$IMAGE"
             echo "digest=$digest"
+            echo "dockerhub_digest=$dockerhub_digest"
+            echo "ghcr_tags<<EOF"
+            printf '%s\n' "${ghcr_tags[@]}"
+            echo "EOF"
+            echo "dockerhub_tags<<EOF"
+            if [ "${#dockerhub_tags[@]}" -gt 0 ]; then
+              printf '%s\n' "${dockerhub_tags[@]}"
+            fi
+            echo "EOF"
             echo "tags_text<<EOF"
             while IFS= read -r suffix; do
               [ -n "$suffix" ] || continue
               echo "${IMAGE}:${suffix}"
-              if [ "${{ steps.dockerhub.outputs.enabled }}" = "true" ]; then
+              if [ "$PUBLISH_DOCKERHUB" = "true" ]; then
                 echo "${DOCKERHUB_IMAGE}:${suffix}"
               fi
             done <<< "$FINAL_SUFFIXES"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Verify published Docker Hub images
-        if: steps.publish_ref.outputs.publish == 'true' && steps.dockerhub.outputs.enabled == 'true'
+      - name: Verify published manifests and anonymous pull
+        id: verify
+        if: steps.publish_ref.outputs.publish == 'true'
         env:
+          IS_RELEASE: ${{ needs.prepare-image-build.outputs.is_release }}
+          HAS_STABLE_RELEASE: ${{ needs.prepare-image-build.outputs.has_stable_release }}
+          PUBLISH_DOCKERHUB: ${{ needs.prepare-image-build.outputs.publish_dockerhub }}
+          GHCR_REPO: ${{ steps.publish.outputs.ghcr_repo }}
+          PRIMARY_TAG: ${{ needs.prepare-image-build.outputs.primary_tag }}
           FINAL_SUFFIXES: ${{ needs.prepare-image-build.outputs.regular_suffixes }}
-          SOURCE_SUFFIX: ${{ needs.prepare-image-build.outputs.source_suffix }}
         run: |
           set -euo pipefail
-          while IFS= read -r suffix; do
-            image="${DOCKERHUB_IMAGE}:${suffix}"
+
+          check_multiarch() {
+            local image="$1"
             echo "Checking linux/amd64 and linux/arm64 in ${image}"
             docker buildx imagetools inspect --raw "$image" | jq -e '
               [.manifests[].platform | select(.os == "linux") | .architecture]
               | contains(["amd64", "arm64"])
-            '
+            ' >/dev/null
+          }
+
+          while IFS= read -r suffix; do
+            [ -n "$suffix" ] || continue
+            check_multiarch "${GHCR_REPO}:${suffix}"
+            if [ "$PUBLISH_DOCKERHUB" = "true" ]; then
+              check_multiarch "${DOCKERHUB_IMAGE}:${suffix}"
+            fi
           done <<< "$FINAL_SUFFIXES"
 
-          image="${DOCKERHUB_IMAGE}:${SOURCE_SUFFIX}"
-          docker pull "$image"
-          docker run --rm "$image" --version
+          if [ "$IS_RELEASE" = "true" ] && [ "$PUBLISH_DOCKERHUB" = "true" ]; then
+            anon_config="$(mktemp -d)"
+            trap 'rm -rf "$anon_config"' EXIT
+            DOCKER_CONFIG="$anon_config" docker pull "${DOCKERHUB_IMAGE}:${PRIMARY_TAG}"
+            docker run --rm "${DOCKERHUB_IMAGE}:${PRIMARY_TAG}" --version
+            DOCKER_CONFIG="$anon_config" docker pull "${GHCR_REPO}:${PRIMARY_TAG}"
+          fi
+
+          legacy_latest=""
+          if [ "$IS_RELEASE" != "true" ] && [ "$HAS_STABLE_RELEASE" != "true" ]; then
+            found_legacy=()
+            if docker buildx imagetools inspect "${GHCR_REPO}:latest" >/dev/null 2>&1; then
+              found_legacy+=("${GHCR_REPO}:latest")
+            fi
+            if docker buildx imagetools inspect "${DOCKERHUB_IMAGE}:latest" >/dev/null 2>&1; then
+              found_legacy+=("${DOCKERHUB_IMAGE#docker.io/}:latest")
+            fi
+            if [ "${#found_legacy[@]}" -gt 0 ]; then
+              legacy_latest="$(IFS=', '; printf '%s' "${found_legacy[*]}")"
+              echo "::warning title=Legacy :latest tag detected before first stable release::Found pre-existing :latest tag (${legacy_latest}) while no stable GitHub Release exists yet. Publish the first stable GitHub Release to update :latest, or delete the legacy :latest package tag."
+            fi
+          fi
+          echo "legacy_latest=${legacy_latest}" >> "$GITHUB_OUTPUT"
 
       - name: Cosign the published image
         if: |
           steps.publish_ref.outputs.publish == 'true'
           && github.event_name != 'pull_request'
-          && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main')
+          && (needs.prepare-image-build.outputs.is_release == 'true' || needs.prepare-image-build.outputs.target_ref == 'refs/heads/main')
 
         env:
           REGULAR_DIGEST: ${{ steps.publish.outputs.digest }}
@@ -436,42 +724,195 @@ jobs:
           cosign sign --yes \
             "$IMAGE@$REGULAR_DIGEST"
 
+      - name: Write workflow summary
+        if: steps.publish_ref.outputs.publish == 'true'
+        env:
+          IS_RELEASE: ${{ needs.prepare-image-build.outputs.is_release }}
+          IS_PRERELEASE: ${{ needs.prepare-image-build.outputs.is_prerelease }}
+          RELEASE_TAG: ${{ needs.prepare-image-build.outputs.release_tag }}
+          PRIMARY_TAG: ${{ needs.prepare-image-build.outputs.primary_tag }}
+          UPDATES_LATEST: ${{ needs.prepare-image-build.outputs.updates_latest }}
+          FULL_SHA: ${{ needs.prepare-image-build.outputs.target_sha }}
+          GHCR_REPO: ${{ steps.publish.outputs.ghcr_repo }}
+          GHCR_DIGEST: ${{ steps.publish.outputs.digest }}
+          GHCR_TAGS: ${{ steps.publish.outputs.ghcr_tags }}
+          DOCKERHUB_DISPLAY_IMAGE: ${{ env.DOCKERHUB_DISPLAY_IMAGE }}
+          DOCKERHUB_DIGEST: ${{ steps.publish.outputs.dockerhub_digest }}
+          DOCKERHUB_TAGS: ${{ steps.publish.outputs.dockerhub_tags }}
+          LEGACY_LATEST: ${{ steps.verify.outputs.legacy_latest }}
+        run: |
+          set -euo pipefail
+
+          {
+            if [ "$IS_RELEASE" = "true" ]; then
+              echo "### Container Images (${RELEASE_TAG})"
+              echo ""
+              echo "- **Release tag**: \`${RELEASE_TAG}\`"
+              echo "- **Commit**: \`${FULL_SHA}\`"
+              echo "- **Pre-release**: \`${IS_PRERELEASE}\`"
+              echo "- **Updates \`latest\`**: \`${UPDATES_LATEST}\`"
+              echo "- **Platforms**: \`linux/amd64\`, \`linux/arm64\`"
+              echo ""
+              echo "#### Pull Commands"
+              echo ""
+              echo '```bash'
+              echo "docker pull ${DOCKERHUB_DISPLAY_IMAGE}:${PRIMARY_TAG}"
+              echo "docker pull ${GHCR_REPO}:${PRIMARY_TAG}"
+              echo '```'
+              echo ""
+              echo "#### Pinned by Digest"
+              echo ""
+              echo '```bash'
+              echo "docker pull ${DOCKERHUB_DISPLAY_IMAGE}@${DOCKERHUB_DIGEST}"
+              echo "docker pull ${GHCR_REPO}@${GHCR_DIGEST}"
+              echo '```'
+              echo ""
+              echo "#### Manifest Digests"
+              echo ""
+              echo "| Registry | Image | Digest |"
+              echo "| --- | --- | --- |"
+              echo "| Docker Hub | \`${DOCKERHUB_DISPLAY_IMAGE}:${PRIMARY_TAG}\` | \`${DOCKERHUB_DIGEST}\` |"
+              echo "| GHCR | \`${GHCR_REPO}:${PRIMARY_TAG}\` | \`${GHCR_DIGEST}\` |"
+              echo ""
+              echo "#### Published Tags"
+              echo ""
+              while IFS= read -r t; do
+                [ -n "$t" ] && echo "- \`${t#docker.io/}\`"
+              done <<< "$DOCKERHUB_TAGS"
+              while IFS= read -r t; do
+                [ -n "$t" ] && echo "- \`${t}\`"
+              done <<< "$GHCR_TAGS"
+            else
+              echo "### GHCR Snapshot Image"
+              echo ""
+              echo "- **Commit**: \`${FULL_SHA}\`"
+              echo "- **Platforms**: \`linux/amd64\`, \`linux/arm64\`"
+              echo "- **Digest**: \`${GHCR_DIGEST}\`"
+              echo ""
+              echo '```bash'
+              echo "docker pull ${GHCR_REPO}:${PRIMARY_TAG}"
+              echo "docker pull ${GHCR_REPO}@${GHCR_DIGEST}"
+              echo '```'
+              echo ""
+              echo "#### Published Tags"
+              echo ""
+              while IFS= read -r t; do
+                [ -n "$t" ] && echo "- \`${t}\`"
+              done <<< "$GHCR_TAGS"
+              if [ -n "$LEGACY_LATEST" ]; then
+                echo ""
+                echo "> [!WARNING]"
+                echo "> Legacy \`:latest\` tag still exists (${LEGACY_LATEST}) from an earlier pre-policy build because no stable GitHub Release has been published yet. Snapshot builds intentionally do not overwrite \`:latest\`; publish the first stable GitHub Release to claim \`:latest\` or remove the legacy tag."
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Log out of container registries
         if: always() && steps.publish_ref.outputs.publish == 'true'
         run: |
           docker logout ghcr.io || true
           docker logout docker.io || true
 
-  # -- Tagged release --
+  # -- GitHub Release notes update --
 
   release:
     name: Publish tagged release
     runs-on: ubuntu-24.04
-    if: startsWith(github.ref, 'refs/tags/') && needs.build-image.outputs.digest != ''
+    if: needs.prepare-image-build.outputs.is_release == 'true' && needs.build-image.outputs.digest != ''
     needs:
+      - prepare-image-build
       - build-image
 
     permissions:
       contents: write
 
     steps:
+      - name: Update GitHub Release notes with published container images
+        env:
+          RELEASE_TAG: ${{ needs.prepare-image-build.outputs.release_tag }}
+          IS_PRERELEASE: ${{ needs.prepare-image-build.outputs.is_prerelease }}
+          PRIMARY_TAG: ${{ needs.prepare-image-build.outputs.primary_tag }}
+          UPDATES_LATEST: ${{ needs.prepare-image-build.outputs.updates_latest }}
+          FULL_SHA: ${{ needs.prepare-image-build.outputs.target_sha }}
+          GHCR_REPO: ${{ needs.build-image.outputs.ghcr_repo }}
+          GHCR_DIGEST: ${{ needs.build-image.outputs.digest }}
+          GHCR_TAGS: ${{ needs.build-image.outputs.ghcr_tags }}
+          DOCKERHUB_DISPLAY_IMAGE: ${{ env.DOCKERHUB_DISPLAY_IMAGE }}
+          DOCKERHUB_DIGEST: ${{ needs.build-image.outputs.dockerhub_digest }}
+          DOCKERHUB_TAGS: ${{ needs.build-image.outputs.dockerhub_tags }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
 
-      - name: Create GitHub release
-        uses: softprops/action-gh-release@v3.0.5
-        with:
-          draft: true
-          generate_release_notes: true
-          body: |
-            ### Docker image
+          summary_file="$(mktemp)"
+          updated_body_file="$(mktemp)"
+          trap 'rm -f "$summary_file" "$updated_body_file"' EXIT
 
-            Pull a published tag from the list below with `docker pull IMAGE:TAG`.
-            [Docker Hub repository](https://hub.docker.com/r/meldry/pasion)
+          {
+            echo "### Container Images (${RELEASE_TAG})"
+            echo ""
+            echo "- **Release tag**: \`${RELEASE_TAG}\`"
+            echo "- **Commit**: \`${FULL_SHA}\`"
+            echo "- **Pre-release**: \`${IS_PRERELEASE}\`"
+            echo "- **Updates \`latest\`**: \`${UPDATES_LATEST}\`"
+            echo "- **Platforms**: \`linux/amd64\`, \`linux/arm64\`"
+            echo ""
+            echo "#### Pull Commands"
+            echo ""
+            echo '```bash'
+            echo "docker pull ${DOCKERHUB_DISPLAY_IMAGE}:${PRIMARY_TAG}"
+            echo "docker pull ${GHCR_REPO}:${PRIMARY_TAG}"
+            echo '```'
+            echo ""
+            echo "#### Pinned by Digest"
+            echo ""
+            echo '```bash'
+            echo "docker pull ${DOCKERHUB_DISPLAY_IMAGE}@${DOCKERHUB_DIGEST}"
+            echo "docker pull ${GHCR_REPO}@${GHCR_DIGEST}"
+            echo '```'
+            echo ""
+            echo "#### Manifest Digests"
+            echo ""
+            echo "| Registry | Image | Digest |"
+            echo "| --- | --- | --- |"
+            echo "| Docker Hub | \`${DOCKERHUB_DISPLAY_IMAGE}:${PRIMARY_TAG}\` | \`${DOCKERHUB_DIGEST}\` |"
+            echo "| GHCR | \`${GHCR_REPO}:${PRIMARY_TAG}\` | \`${GHCR_DIGEST}\` |"
+            echo ""
+            echo "#### Published Tags"
+            echo ""
+            while IFS= read -r t; do
+              [ -n "$t" ] && echo "- \`${t#docker.io/}\`"
+            done <<< "$DOCKERHUB_TAGS"
+            while IFS= read -r t; do
+              [ -n "$t" ] && echo "- \`${t}\`"
+            done <<< "$GHCR_TAGS"
+          } > "$summary_file"
 
-            - Digest:
-              ```
-              ${{ env.IMAGE }}@${{ needs.build-image.outputs.digest }}
-              ```
-            - Tags:
-              ```
-              ${{ needs.build-image.outputs.tags_text }}
-              ```
+          current_body="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body')"
+
+          CURRENT_BODY="$current_body" SUMMARY_FILE="$summary_file" UPDATED_BODY_FILE="$updated_body_file" python3 - <<'PY'
+          import os
+          import re
+
+          start_marker = "<!-- pasion-docker-images:start -->"
+          end_marker = "<!-- pasion-docker-images:end -->"
+
+          with open(os.environ["SUMMARY_FILE"], "r", encoding="utf-8") as f:
+              section = f"{start_marker}\n{f.read().strip()}\n{end_marker}"
+
+          body = os.environ.get("CURRENT_BODY", "")
+          pattern = re.compile(
+              re.escape(start_marker) + r".*?" + re.escape(end_marker),
+              re.DOTALL,
+          )
+          if pattern.search(body):
+              updated = pattern.sub(lambda _: section, body, count=1)
+          else:
+              updated = f"{body.rstrip()}\n\n{section}\n" if body.strip() else f"{section}\n"
+
+          with open(os.environ["UPDATED_BODY_FILE"], "w", encoding="utf-8") as f:
+              f.write(updated)
+          PY
+
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$updated_body_file"
