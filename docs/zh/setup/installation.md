@@ -20,13 +20,13 @@ curl -sL https://github.com/taidge/pasion/releases/latest/download/pasion-aarch6
 
 ## 使用 Docker
 
-可从 [Docker Hub](https://hub.docker.com/r/meldry/pasion) 或 GHCR（`ghcr.io/meldry-com/pasion`）拉取相同的 Linux amd64 和 arm64 镜像。
+每次发布 GitHub Release 后，多架构镜像（`linux/amd64`、`linux/arm64`）会同步发布到 [Docker Hub](https://hub.docker.com/r/meldry/pasion) 和 GHCR（`ghcr.io/meldry-com/pasion`）：
 
 ```bash
-docker pull docker.io/meldry/pasion:latest
+docker pull docker.io/meldry/pasion:1.8.0
 ```
 
-固定稳定版本时，使用去掉 `v` 前缀的版本号。跟随主分支可用 `main`，固定某次构建可用 `sha-<12 位提交 SHA>`。主分支构建和稳定版发布都会更新 `latest`。
+固定稳定版本时，使用去掉 `v` 前缀的版本号（`latest` 仅指向最高正式稳定版 GitHub Release）。跟随主分支开发快照请从 GHCR 拉取 `ghcr.io/meldry-com/pasion:edge`（或 `main`、`sha-<7 位提交 SHA>`），主分支构建不会覆盖 `latest`。
 
 运行容器：
 

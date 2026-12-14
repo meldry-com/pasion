@@ -18,7 +18,8 @@ LOCAL_OR_PUBLISH = f"github.event_name == 'pull_request' || {PUBLISH_GATE}"
 
 def workflow_job(text, name):
     """Read a top-level job without adding a YAML dependency to the test gate."""
-    match = re.search(rf"^  {re.escape(name)}:\n(.*?)(?=^  [\w-]+:\n|\Z)", text, re.M | re.S)
+    jobs_section = text.split("\njobs:\n", 1)[1] if "\njobs:\n" in text else text
+    match = re.search(rf"^  {re.escape(name)}:\n(.*?)(?=^  [\w-]+:\n|\Z)", jobs_section, re.M | re.S)
     if not match:
         raise AssertionError(f"Missing workflow job: {name}")
     return match.group(1)
@@ -185,9 +186,15 @@ class WorkflowWiringTests(unittest.TestCase):
         self.release = (ROOT / ".github/workflows/release.yaml").read_text()
 
     def test_existing_cancellation_and_tag_generation_are_preserved(self):
-        self.assertIn("group: build-${{ github.ref }}\n  cancel-in-progress: true", self.release)
-        self.assertIn('regular_suffixes+=("${major}.${minor}" "${major}" "latest")', self.release)
-        self.assertIn('if [ "$safe_ref" = "main" ]; then\n                regular_suffixes+=("latest")', self.release)
+        self.assertIn(
+            "group: build-${{ github.event_name }}-${{ github.event.release.tag_name || inputs.release_tag || github.ref }}\n"
+            "  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}",
+            self.release,
+        )
+        self.assertIn("release:\n    types: [published]", self.release)
+        self.assertNotIn('tags:\n      - "v*"', self.release)
+        self.assertIn('regular_suffixes+=("edge" "main" "$source_suffix")', self.release)
+        self.assertIn('if [ "$is_latest_release" = "true" ]; then\n                  regular_suffixes+=("latest")', self.release)
 
     def test_both_publish_jobs_checkout_exact_source_and_lookup_independently(self):
         for job_name in ("build-image-arch", "build-image"):
@@ -195,10 +202,12 @@ class WorkflowWiringTests(unittest.TestCase):
                 job = workflow_job(self.release, job_name)
                 steps = workflow_steps(job)
                 self.assertIn("actions/checkout@v7", steps[0])
-                self.assertIn("ref: ${{ github.sha }}", steps[0])
+                self.assertIn("ref: ${{ needs.prepare-image-build.outputs.target_sha }}", steps[0])
                 self.assertIn("persist-credentials: false", steps[0])
                 self.assertIn("id: publish_ref", steps[1])
                 self.assertIn("GH_TOKEN: ${{ github.token }}", steps[1])
+                self.assertIn("GITHUB_REF: ${{ needs.prepare-image-build.outputs.target_ref }}", steps[1])
+                self.assertIn("GITHUB_SHA: ${{ needs.prepare-image-build.outputs.target_sha }}", steps[1])
                 self.assertIn("python3 .github/scripts/check-publish-ref.py", steps[1])
                 self.assertIn("contents: read", job)
 

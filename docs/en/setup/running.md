@@ -48,7 +48,7 @@ A few configuration sections might still require some tweaking, including:
 
 ## Run the service
 
-Pull the same Linux amd64 and arm64 images from [Docker Hub](https://hub.docker.com/r/meldry/pasion) or GHCR (`ghcr.io/meldry-com/pasion`). For a stable release, use its version without the leading `v`. Use `main` for the main branch or `sha-<12-character commit SHA>` for a specific build. Both main builds and stable releases update `latest`.
+Pull the same Linux amd64 and arm64 release images from [Docker Hub](https://hub.docker.com/r/meldry/pasion) or GHCR (`ghcr.io/meldry-com/pasion`). For a stable release, use its version without the leading `v` (only the highest stable GitHub Release updates `latest`). For `main` branch snapshots, pull `ghcr.io/meldry-com/pasion:edge` (or `:main` / `:sha-<7-character commit SHA>`) from GHCR.
 
 ```sh
 docker pull docker.io/meldry/pasion:latest
