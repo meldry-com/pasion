@@ -188,11 +188,11 @@ class WorkflowWiringTests(unittest.TestCase):
     def test_existing_cancellation_and_tag_generation_are_preserved(self):
         self.assertIn(
             "group: build-${{ github.event_name }}-${{ github.event.release.tag_name || inputs.release_tag || github.ref }}\n"
-            "  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}",
+            "  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')) }}",
             self.release,
         )
         self.assertIn("release:\n    types: [published]", self.release)
-        self.assertNotIn('tags:\n      - "v*"', self.release)
+        self.assertIn('tags:\n      - "v*"', self.release)
         self.assertIn('regular_suffixes+=("edge" "main" "$source_suffix")', self.release)
         self.assertIn('if [ "$is_latest_release" = "true" ]; then\n                  regular_suffixes+=("latest")', self.release)
 

@@ -20,7 +20,7 @@ curl -sL https://github.com/taidge/pasion/releases/latest/download/pasion-aarch6
 
 ## 使用 Docker
 
-每次发布 GitHub Release 后，多架构镜像（`linux/amd64`、`linux/arm64`）会同步发布到 [Docker Hub](https://hub.docker.com/r/meldry/pasion) 和 GHCR（`ghcr.io/meldry-com/pasion`）：
+每次推送 `v*` Git 标签或发布 GitHub Release 后，多架构镜像（`linux/amd64`、`linux/arm64`）会同步发布到 [Docker Hub](https://hub.docker.com/r/meldry/pasion) 和 GHCR（`ghcr.io/meldry-com/pasion`）：
 
 ```bash
 docker pull docker.io/meldry/pasion:1.8.0

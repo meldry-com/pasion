@@ -45,7 +45,7 @@ The [release workflow](https://github.com/meldry-com/pasion/actions/workflows/re
 
 - **Pull requests**: build and smoke-test the images locally on the runners without pushing.
 - **Branch snapshots (`main`, `release/**`)**: publish multi-architecture snapshot images to **GHCR only** (`ghcr.io/meldry-com/pasion`). `main` builds publish `edge`, `main`, and `sha-<7-character commit SHA>` without updating `latest`.
-- **GitHub Releases (`release: published` or `workflow_dispatch` with `release_tag`)**: publish identical multi-architecture images to both [Docker Hub](https://hub.docker.com/r/meldry/pasion) (`docker.io/meldry/pasion`) and GHCR (`ghcr.io/meldry-com/pasion`).
+- **Releases (`v*` tag push, `release: published`, or `workflow_dispatch` with `release_tag`)**: publish identical multi-architecture images to both [Docker Hub](https://hub.docker.com/r/meldry/pasion) (`docker.io/meldry/pasion`) and GHCR (`ghcr.io/meldry-com/pasion`). When a `v*` tag push and GitHub Release publication occur together, the workflow automatically deduplicates the build so images are published once.
 
 Configure the Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (using a Docker Hub Access Token with Read & Write access to `meldry/pasion`). Release publishing strictly requires both secrets and fails explicitly if credentials are missing, authentication fails, or pushing fails.
 

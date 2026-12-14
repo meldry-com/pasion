@@ -42,7 +42,7 @@ curl -sL "$URL" | tar xzC /path/to/mas
 
 ## Using the Docker image
 
-Multi-architecture (`linux/amd64`, `linux/arm64`) release images are published to [Docker Hub](https://hub.docker.com/r/meldry/pasion) and GHCR (`ghcr.io/meldry-com/pasion`) whenever a GitHub Release is published:
+Multi-architecture (`linux/amd64`, `linux/arm64`) release images are published to [Docker Hub](https://hub.docker.com/r/meldry/pasion) and GHCR (`ghcr.io/meldry-com/pasion`) whenever a `v*` Git tag is pushed or a GitHub Release is published:
 
 ```sh
 docker pull docker.io/meldry/pasion:1.8.0

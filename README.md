@@ -53,7 +53,7 @@ mv pasion /usr/local/bin/
 
 **Docker**
 
-Multi-architecture (`linux/amd64`, `linux/arm64`) release images are published to both [Docker Hub](https://hub.docker.com/r/meldry/pasion) and GHCR (`ghcr.io/meldry-com/pasion`) whenever a GitHub Release is published. `main` branch development snapshots (`edge`, `main`, `sha-<short>`) are published to GHCR only and do not overwrite `latest`.
+Multi-architecture (`linux/amd64`, `linux/arm64`) release images are published to both [Docker Hub](https://hub.docker.com/r/meldry/pasion) and GHCR (`ghcr.io/meldry-com/pasion`) whenever a `v*` Git tag is pushed or a GitHub Release is published. `main` branch development snapshots (`edge`, `main`, `sha-<short>`) are published to GHCR only and do not overwrite `latest`.
 
 ```bash
 # Stable release (Docker Hub or GHCR)
