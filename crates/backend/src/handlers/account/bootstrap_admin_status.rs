@@ -16,6 +16,7 @@ use crate::handlers::account::service::registration::{
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct BootstrapAdminStatusResponse {
+    pub registration_mode: Option<String>,
     pub has_admin: bool,
     pub token_configured: bool,
     pub setup_required: bool,
@@ -41,6 +42,7 @@ async fn load_bootstrap_admin_status_from(
     let token_configured = bootstrap_token_configured(config);
 
     Ok(BootstrapAdminStatusResponse {
+        registration_mode: config.registration_mode(),
         has_admin,
         token_configured,
         setup_required: token_configured && !has_admin,

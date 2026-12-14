@@ -37,6 +37,29 @@ use crate::{
     salvo_utils::SessionInfoExt,
 };
 
+#[test]
+fn registration_policy_only_blocks_explicit_closure() {
+    let mut config = crate::handlers::test_utils::test_site_config();
+    config.password_registration_enabled = false;
+    assert!(ensure_registration_open(&config).is_ok());
+    assert_eq!(config.registration_mode(), None);
+    config.self_registration = Some(true);
+    assert!(ensure_registration_open(&config).is_ok());
+    config.self_registration = Some(false);
+    assert!(matches!(
+        ensure_registration_open(&config),
+        Err(RouteError::RegistrationDisabled)
+    ));
+    assert_eq!(config.registration_mode().as_deref(), Some("closed"));
+}
+
+pub(super) fn ensure_registration_open(config: &pasion_data::SiteConfig) -> Result<(), RouteError> {
+    if config.self_registration == Some(false) {
+        return Err(RouteError::RegistrationDisabled);
+    }
+    Ok(())
+}
+
 // ── POST /api/v1/auth/register ─────────────────────────────────
 
 #[derive(Deserialize, ToSchema)]
@@ -79,6 +102,7 @@ pub async fn post_register(
         .map_err(|_| RouteError::BadRequest("invalid json body".into()))?;
 
     let site_config = depot.site_config()?;
+    ensure_registration_open(&site_config)?;
     let password_manager = depot.password_manager()?;
     let homeserver = depot.homeserver()?;
     let policy_factory = depot.policy_factory()?;
@@ -285,6 +309,7 @@ pub async fn post_verify_email(
     req: &mut Request,
     depot: &Depot,
 ) -> Result<Json<VerifyEmailResponse>, RouteError> {
+    ensure_registration_open(&depot.site_config()?)?;
     let id: Ulid = req
         .param::<String>("id")
         .ok_or(RouteError::BadRequest("missing id".into()))?
@@ -356,6 +381,7 @@ pub async fn post_resend_verification(
     req: &mut Request,
     depot: &Depot,
 ) -> Result<Json<ResendVerificationResponse>, RouteError> {
+    ensure_registration_open(&depot.site_config()?)?;
     let id: Ulid = req
         .param::<String>("id")
         .ok_or(RouteError::BadRequest("missing id".into()))?
@@ -426,6 +452,7 @@ pub async fn post_change_email(
     req: &mut Request,
     depot: &Depot,
 ) -> Result<Json<ChangeRegistrationEmailResponse>, RouteError> {
+    ensure_registration_open(&depot.site_config()?)?;
     let id: Ulid = req
         .param::<String>("id")
         .ok_or(RouteError::BadRequest("missing id".into()))?
@@ -513,6 +540,7 @@ pub async fn post_verify_phone(
     req: &mut Request,
     depot: &Depot,
 ) -> Result<Json<VerifyPhoneResponse>, RouteError> {
+    ensure_registration_open(&depot.site_config()?)?;
     let id: Ulid = req
         .param::<String>("id")
         .ok_or(RouteError::BadRequest("missing id".into()))?
@@ -590,6 +618,7 @@ pub async fn post_display_name(
     req: &mut Request,
     depot: &Depot,
 ) -> Result<Json<DisplayNameResponse>, RouteError> {
+    ensure_registration_open(&depot.site_config()?)?;
     let id: Ulid = req
         .param::<String>("id")
         .ok_or(RouteError::BadRequest("missing id".into()))?
@@ -662,13 +691,13 @@ pub async fn post_finish(
     depot: &Depot,
     res: &mut Response,
 ) -> Result<Json<FinishRegistrationResponse>, RouteError> {
+    let site_config = depot.site_config()?;
+    ensure_registration_open(&site_config)?;
     let id: Ulid = req
         .param::<String>("id")
         .ok_or(RouteError::BadRequest("missing id".into()))?
         .parse()
         .map_err(|_| RouteError::BadRequest("invalid id".into()))?;
-
-    let site_config = depot.site_config()?;
     let homeserver = depot.homeserver()?;
     let repo_factory = depot.repo_factory()?;
     let input = if req

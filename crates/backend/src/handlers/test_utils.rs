@@ -147,6 +147,7 @@ pub fn test_site_config() -> SiteConfig {
         tos_uri: Some("https://example.com/tos".parse().unwrap()),
         imprint: None,
         password_login_enabled: true,
+        self_registration: None,
         password_registration_enabled: true,
         registration_token_required: false,
         bootstrap_admin_token: None,
@@ -355,6 +356,11 @@ impl TestState {
                     .post(crate::handlers::oauth2::device::authorize::post),
             )
             // REST API
+            .push(Router::with_path("/api/v1/auth/register")
+                .post(crate::handlers::account::register::post_register)
+                .push(Router::with_path("{id}/finish").post(crate::handlers::account::register::post_finish))
+                .push(Router::with_path("{id}/resend-verification").post(crate::handlers::account::register::post_resend_verification)))
+            .push(Router::with_path("/api/v1/flow/{slug}/start").post(crate::handlers::account::flow::start_flow))
             .push(Router::with_path("/api/v1/viewer").get(crate::handlers::account::viewer::get_viewer))
             .push(Router::with_path("/api/v1/site-config").get(crate::handlers::account::site_config::get))
             .push(

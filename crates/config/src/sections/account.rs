@@ -27,10 +27,26 @@ const fn matches_disabled(val: &bool) -> bool {
     *val == DISABLED_BY_DEFAULT
 }
 
+/// Global ceiling on self-service signup. Omission preserves channel-specific
+/// policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum RegistrationMode {
+    /// Keep existing channel restrictions.
+    Open,
+    /// Block all self-service account creation.
+    Closed,
+}
+
 /// Knobs for user-facing account management features
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
 pub struct AccountConfig {
+    /// Closed blocks password, upstream and enrollment signup, including
+    /// pending sessions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registration_mode: Option<RegistrationMode>,
+
     /// Whether users can update their own email address (default: `true`)
     #[serde(default = "enabled_default", skip_serializing_if = "matches_enabled")]
     pub email_change_allowed: bool,
@@ -94,6 +110,7 @@ pub struct AccountConfig {
 impl Default for AccountConfig {
     fn default() -> Self {
         Self {
+            registration_mode: None,
             email_change_allowed: ENABLED_BY_DEFAULT,
             displayname_change_allowed: ENABLED_BY_DEFAULT,
             password_registration_enabled: DISABLED_BY_DEFAULT,
@@ -112,7 +129,8 @@ impl Default for AccountConfig {
 impl AccountConfig {
     /// Returns `true` when every field matches its default value
     pub(crate) fn is_default(&self) -> bool {
-        matches_disabled(&self.password_registration_enabled)
+        self.registration_mode.is_none()
+            && matches_disabled(&self.password_registration_enabled)
             && matches_enabled(&self.email_change_allowed)
             && matches_enabled(&self.displayname_change_allowed)
             && matches_enabled(&self.password_change_allowed)
@@ -123,6 +141,19 @@ impl AccountConfig {
             && matches_disabled(&self.registration_token_required)
             && self.bootstrap_admin_token.is_none()
     }
+}
+
+#[test]
+fn registration_mode_compatibility() {
+    let parse = |s| serde_json::from_str::<AccountConfig>(s);
+    assert!(parse("{}").unwrap().is_default());
+    let legacy = parse(r#"{"password_registration_enabled":true}"#).unwrap();
+    assert!(legacy.password_registration_enabled);
+    assert_eq!(legacy.registration_mode, None);
+    let closed = parse(r#"{"registration_mode":"closed"}"#).unwrap();
+    assert!(!closed.is_default());
+    assert_eq!(closed.registration_mode, Some(RegistrationMode::Closed));
+    assert!(parse(r#"{"registration_mode":"typo"}"#).is_err());
 }
 
 impl ConfigurationSection for AccountConfig {

@@ -24,6 +24,10 @@ use thiserror::Error;
 /// Errors that can occur during stage side-effect execution.
 #[derive(Debug, Error)]
 pub enum StageExecutionError {
+    /// Self-service registration was closed.
+    #[error("registration_disabled")]
+    RegistrationDisabled,
+
     /// The referenced user was not found in the database.
     #[error("user not found")]
     UserNotFound,
@@ -54,6 +58,7 @@ pub enum StageExecutionError {
 /// This is the main dispatch function — it routes to the appropriate
 /// stage module based on the stage kind.
 pub async fn execute_stage(
+    site: &pasion_data::SiteConfig,
     repo: &mut BoxRepository,
     rng: &mut (dyn RngCore + Send),
     clock: &dyn Clock,
@@ -104,6 +109,7 @@ pub async fn execute_stage(
             },
         ) => {
             user_write::execute(
+                site,
                 repo,
                 rng,
                 clock,

@@ -47,19 +47,7 @@ pub fn Register(kind: Option<String>, id: Option<String>) -> Element {
                 div { class: "alert alert-critical", "{e}" }
             }
         },
-        None => rsx! {
-            Layout {
-                RegisterPage {
-                    authorization_grant_id: authorization_grant_id.clone(),
-                    providers: ProvidersResponse {
-                        providers: vec![],
-                        password_login_enabled: true,
-                        password_registration_enabled: true,
-                        account_recovery_allowed: true,
-                    },
-                }
-            }
-        },
+        None => rsx! { Layout { p { "Loading…" } } },
     }
 }
 
@@ -73,6 +61,9 @@ fn RegisterPage(providers: ProvidersResponse, authorization_grant_id: Option<Str
     let mut submitting = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
     let nav = navigator();
+    if providers.registration_mode.as_deref() == Some("closed") {
+        return rsx! { p { "Registration is closed. Contact your administrator for an account." } };
+    }
     let has_providers = !providers.providers.is_empty();
     let reg_enabled = providers.password_registration_enabled;
 

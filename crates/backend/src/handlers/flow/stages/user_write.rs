@@ -20,6 +20,7 @@ use super::StageExecutionError;
 /// model doesn't have a dedicated "inactive" flag — the admin would
 /// lock the account).
 pub async fn execute(
+    site: &pasion_data::SiteConfig,
     repo: &mut BoxRepository,
     rng: &mut (dyn RngCore + Send),
     clock: &dyn Clock,
@@ -28,6 +29,9 @@ pub async fn execute(
     _display_name: Option<&str>,
     context: &mut serde_json::Value,
 ) -> Result<StageOutcome, StageExecutionError> {
+    if site.self_registration == Some(false) {
+        return Err(StageExecutionError::RegistrationDisabled);
+    }
     if username.is_empty() {
         return Ok(StageOutcome::Retry {
             errors: vec![StageValidationError {

@@ -33,7 +33,7 @@ mod upstream_oauth2;
 // ── Re-exports ──
 
 pub use self::{
-    account::AccountConfig,
+    account::{AccountConfig, RegistrationMode},
     branding::BrandingConfig,
     captcha::{CaptchaConfig, CaptchaServiceKind},
     clients::{ClientAuthMethodConfig, ClientConfig, ClientsConfig},

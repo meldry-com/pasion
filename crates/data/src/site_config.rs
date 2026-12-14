@@ -43,6 +43,10 @@ pub struct SessionLimitConfig {
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone)]
 pub struct SiteConfig {
+    /// None for legacy channel-specific settings, Some(false) for explicit
+    /// closure.
+    pub self_registration: Option<bool>,
+
     /// Time-to-live of access tokens.
     pub access_token_ttl: SignedDuration,
 
@@ -120,4 +124,13 @@ pub struct SiteConfig {
     /// registration are silently ignored so that the flow does not get stuck
     /// on a verification step that can never complete.
     pub phone_verification_enabled: bool,
+}
+
+impl SiteConfig {
+    /// Configured signup ceiling, omitted on legacy installations.
+    #[must_use]
+    pub fn registration_mode(&self) -> Option<String> {
+        self.self_registration
+            .map(|open| if open { "open" } else { "closed" }.to_owned())
+    }
 }

@@ -95,6 +95,10 @@ passwords:
 
 ```yaml
 account:
+  # 可选。closed 阻止密码、上游首次开户、邀请注册和待完成的注册。
+  # 已有用户仍可登录，管理员仍可创建用户。open 保留各渠道限制。
+  # 省略时沿用旧配置行为。
+  # registration_mode: closed
   password_registration_enabled: false
   login_with_email_allowed: false
 
