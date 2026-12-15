@@ -51,6 +51,7 @@ use url::Url;
 use crate::{
     handlers::{
         ActivityTracker, Limiter,
+        admin::v1::registration_policy,
         passwords::{Hasher, PasswordManager},
         upstream_oauth2::cache::MetadataCache,
     },
@@ -321,7 +322,7 @@ impl TestState {
             )
             // OAuth2 discovery
             .push(
-                Router::with_path("/.well-known/openid-configuration")
+                Router::with_path("/.well-known/openid-configuration").hoop(registration_policy::discovery)
                     .get(crate::handlers::oauth2::discovery::get),
             )
             .push(
@@ -358,16 +359,18 @@ impl TestState {
                     .post(crate::handlers::oauth2::device::authorize::post),
             )
             // REST API
-            .push(Router::with_path("/api/v1/bootstrap-admin-status/initialize").post(crate::handlers::account::bootstrap_admin_status::initialize))
+            .push(Router::with_path("/api/v1/bootstrap-admin-status").hoop(registration_policy::effective).get(crate::handlers::account::bootstrap_admin_status::get))
+            .push(Router::with_path("/api/v1/auth/providers").hoop(registration_policy::effective).get(crate::handlers::account::auth::providers))
+            .push(Router::with_path("/api/v1/bootstrap-admin-status/initialize").hoop(registration_policy::effective).post(crate::handlers::account::bootstrap_admin_status::initialize))
             .push(Router::with_path("/api/v1/auth/login").post(crate::handlers::account::auth::login))
-            .push(Router::with_path("/api/v1/auth/register")
+            .push(Router::with_path("/api/v1/auth/register").hoop(registration_policy::effective)
                 .post(crate::handlers::account::register::post_register)
                 .push(Router::with_path("{id}/display-name").post(crate::handlers::account::register::post_display_name))
                 .push(Router::with_path("{id}/finish").post(crate::handlers::account::register::post_finish))
                 .push(Router::with_path("{id}/resend-verification").post(crate::handlers::account::register::post_resend_verification)))
-            .push(Router::with_path("/api/v1/flow/{slug}/start").post(crate::handlers::account::flow::start_flow))
+            .push(Router::with_path("/api/v1/flow/{slug}/start").hoop(registration_policy::effective).post(crate::handlers::account::flow::start_flow))
             .push(Router::with_path("/api/v1/viewer").get(crate::handlers::account::viewer::get_viewer))
-            .push(Router::with_path("/api/v1/site-config").get(crate::handlers::account::site_config::get))
+            .push(Router::with_path("/api/v1/site-config").hoop(registration_policy::effective).get(crate::handlers::account::site_config::get))
             .push(
                 Router::with_path("/api/v1/sessions/{id}").get(crate::handlers::account::sessions::get_session),
             )
@@ -463,7 +466,8 @@ impl TestState {
             .push(
                 Router::with_path("/api/admin/v1")
                     .push(Router::with_path("version").get(version::handler))
-                    .push(Router::with_path("site-config").get(site_config::handler))
+                    .push(Router::with_path("site-config").hoop(registration_policy::effective).get(site_config::handler))
+                    .push(Router::with_path("registration-policy").get(registration_policy::get).patch(registration_policy::patch))
                     .push(Router::with_path("connector-health").get(connector_health::handler))
                     .push(Router::with_path("notification-channels").get(notification_channels::handler))
                     .push(

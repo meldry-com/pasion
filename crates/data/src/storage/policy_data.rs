@@ -13,6 +13,22 @@ pub trait PolicyDataRepository: Send + Sync {
     /// The error type returned by the repository
     type Error;
 
+    /// Read the site-wide signup override and its version.
+    ///
+    /// # Errors
+    /// Returns a storage error if the policy cannot be read.
+    async fn registration_policy(&mut self) -> Result<(Option<String>, i64), Self::Error>;
+
+    /// Replace or clear the override only if the version still matches.
+    ///
+    /// # Errors
+    /// Returns a storage error if the update fails.
+    async fn update_registration_policy(
+        &mut self,
+        mode: Option<String>,
+        revision: i64,
+    ) -> Result<bool, Self::Error>;
+
     /// Get the latest policy data
     ///
     /// Returns the latest policy data, or `None` if no policy data is
@@ -58,6 +74,9 @@ pub trait PolicyDataRepository: Send + Sync {
 }
 
 repository_impl!(PolicyDataRepository:
+    async fn registration_policy(&mut self) -> Result<(Option<String>, i64), Self::Error>;
+    async fn update_registration_policy(&mut self, mode: Option<String>, revision: i64) -> Result<bool, Self::Error>;
+
     async fn get(&mut self) -> Result<Option<PolicyData>, Self::Error>;
 
     async fn set(

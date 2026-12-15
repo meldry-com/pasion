@@ -59,6 +59,35 @@ struct NewPolicyData {
 impl PolicyDataRepository for PgPolicyDataRepository<'_> {
     type Error = DatabaseError;
 
+    async fn registration_policy(&mut self) -> Result<(Option<String>, i64), Self::Error> {
+        #[derive(QueryableByName)]
+        struct Row {
+            #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+            mode: Option<String>,
+            #[diesel(sql_type = diesel::sql_types::BigInt)]
+            revision: i64,
+        }
+        let row =
+            diesel::sql_query("SELECT mode, revision FROM registration_policy WHERE singleton")
+                .get_result::<Row>(self.conn)
+                .await?;
+        Ok((row.mode, row.revision))
+    }
+
+    async fn update_registration_policy(
+        &mut self,
+        mode: Option<String>,
+        revision: i64,
+    ) -> Result<bool, Self::Error> {
+        let changed = diesel::sql_query(
+            "UPDATE registration_policy SET mode = $1, revision = revision + 1 WHERE singleton AND revision = $2"
+        )
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(mode)
+        .bind::<diesel::sql_types::BigInt, _>(revision)
+        .execute(self.conn).await?;
+        Ok(changed == 1)
+    }
+
     #[tracing::instrument(name = "db.policy_data.get", skip_all, err)]
     async fn get(&mut self) -> Result<Option<PolicyData>, Self::Error> {
         let row = policy_data::table
