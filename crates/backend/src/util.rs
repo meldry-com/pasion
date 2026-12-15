@@ -428,6 +428,7 @@ pub fn site_config_from_config(
             || account_config.registration_mode
                 == Some(pasion_config::RegistrationMode::InviteOnly),
         bootstrap_admin_token: account_config.bootstrap_admin_token.clone(),
+        bootstrap_empty_site: account_config.bootstrap_empty_site,
         email_change_allowed: account_config.email_change_allowed,
         displayname_change_allowed: account_config.displayname_change_allowed,
         password_change_allowed: password_config.enabled()

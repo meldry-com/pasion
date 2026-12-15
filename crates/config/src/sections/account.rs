@@ -108,6 +108,10 @@ pub struct AccountConfig {
     /// first administrator role while no admin users exist.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bootstrap_admin_token: Option<String>,
+
+    /// Permit token-authorized setup of an empty, restricted site.
+    #[serde(default, skip_serializing_if = "matches_disabled")]
+    pub bootstrap_empty_site: bool,
 }
 
 impl Default for AccountConfig {
@@ -125,6 +129,7 @@ impl Default for AccountConfig {
             admin_portal_url: None,
             registration_token_required: DISABLED_BY_DEFAULT,
             bootstrap_admin_token: None,
+            bootstrap_empty_site: false,
         }
     }
 }
@@ -143,6 +148,7 @@ impl AccountConfig {
             && self.admin_portal_url.is_none()
             && matches_disabled(&self.registration_token_required)
             && self.bootstrap_admin_token.is_none()
+            && !self.bootstrap_empty_site
     }
 }
 

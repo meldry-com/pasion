@@ -257,6 +257,8 @@ pub struct AppSessionEdge {
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct BootstrapAdminStatus {
     #[serde(default)]
+    pub can_initialize_admin: bool,
+    #[serde(default)]
     pub has_admin: bool,
     #[serde(default)]
     pub token_configured: bool,

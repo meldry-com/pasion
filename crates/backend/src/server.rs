@@ -596,6 +596,7 @@ fn build_account_api_router(router: Router, mount: &str) -> Router {
         .push(
             Router::with_path("bootstrap-admin-status")
                 .get(bootstrap_admin_status::get)
+                .push(Router::with_path("initialize").post(bootstrap_admin_status::initialize))
                 .push(Router::with_path("claim").post(bootstrap_admin_status::post_claim)),
         )
         // Site config
