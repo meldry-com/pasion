@@ -22,7 +22,8 @@ fn apply(site: &mut SiteConfig, mode: Option<&str>) {
 #[handler]
 pub async fn effective(depot: &mut Depot, res: &mut Response, ctrl: &mut FlowCtrl) {
     match load(depot).await {
-        Ok(site) => {
+        Ok((site, overridden)) => {
+            depot.insert("registration_overridden", overridden);
             depot.insert("site_config", site);
         }
         Err(error) => {
@@ -33,13 +34,13 @@ pub async fn effective(depot: &mut Depot, res: &mut Response, ctrl: &mut FlowCtr
     }
 }
 
-async fn load(depot: &Depot) -> anyhow::Result<SiteConfig> {
+async fn load(depot: &Depot) -> anyhow::Result<(SiteConfig, bool)> {
     let mut site = depot.site_config()?;
     let mut repo = depot.repo().await?;
     let (mode, _) = repo.policy_data().registration_policy().await?;
     repo.cancel().await?;
     apply(&mut site, mode.as_deref());
-    Ok(site)
+    Ok((site, mode.is_some()))
 }
 
 // Keep issuer metadata available during a store outage, without advertising
@@ -47,7 +48,7 @@ async fn load(depot: &Depot) -> anyhow::Result<SiteConfig> {
 #[handler]
 pub async fn discovery(depot: &mut Depot) {
     match load(depot).await {
-        Ok(site) => {
+        Ok((site, _)) => {
             depot.insert("site_config", site);
         }
         Err(error) => {
@@ -196,6 +197,9 @@ mod tests {
                 .await
                 .json();
             assert_eq!(live["registration_mode"], "closed", "{endpoint}: {live}");
+            if endpoint.ends_with("bootstrap-admin-status") {
+                assert_eq!(live["registration_policy_source"], "override");
+            }
         }
         let signup = || {
             Request::post("/api/v1/auth/register").json(json!({
@@ -216,6 +220,15 @@ mod tests {
         let reset: Value = state.request(set("inherit", 3)).await.json();
         assert_eq!(reset["registration_mode"], original["registration_mode"]);
         assert_eq!(reset["revision"], 4);
+        let status: Value = peer
+            .request(
+                Request::get("/api/v1/bootstrap-admin-status")
+                    .body(String::new())
+                    .unwrap(),
+            )
+            .await
+            .json();
+        assert_eq!(status["registration_policy_source"], "configuration");
     }
 
     #[test]
