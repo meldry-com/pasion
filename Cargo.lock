@@ -7329,9 +7329,9 @@ dependencies = [
 
 [[package]]
 name = "salvo"
-version = "1.2.2"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3189597a22a037f23234a32f3e265eac5c0d2e957bc8f895552d1dc54c686259"
+checksum = "6a964f16a9450514076d33787e505e1f47d7e6ad69ba151cbc6d96052cbcee45"
 dependencies = [
  "salvo-cors",
  "salvo-otel",
@@ -7344,9 +7344,9 @@ dependencies = [
 
 [[package]]
 name = "salvo-cors"
-version = "1.2.2"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66926083154bcdbd8dcb6080c559226c16cdd85ebd4b19bc6884c677732a8c69"
+checksum = "9b2cd4fd52723e92e1b397df85db9abec31699dc772ab2db7e4f1e107a3acb62"
 dependencies = [
  "bytes",
  "salvo_core",
@@ -7355,9 +7355,9 @@ dependencies = [
 
 [[package]]
 name = "salvo-oapi"
-version = "1.2.2"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bc10592c8fedf5343948e1be4c362ad7c2b5be960d416feb15434b97eb28a19c"
+checksum = "2bb6619e596097395f7e4b5ebc100830ae4e2c326b29afe373cd42bb957711af"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -7384,23 +7384,22 @@ dependencies = [
 
 [[package]]
 name = "salvo-oapi-macros"
-version = "1.2.2"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2105e9c0902bec0d63e2a73dfb069b7f0ff0b1adae2654c22709e9fd8ec818cd"
+checksum = "956dbe5ecc415e93e63ad433834296c27d15aa3bf5e43ceaf15325ee1abf5047"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
  "quote",
  "salvo-serde-util",
- "salvo_core",
  "syn 3.0.10",
 ]
 
 [[package]]
 name = "salvo-otel"
-version = "1.2.2"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5baa14d7134cb12dd03b423ae3c7a9b688d0e71752a6c91d4b97a518e0194ffe"
+checksum = "527444ccaae51c9d9fcc45ad94181baa7802c60a700f5369345030d3a43d5682"
 dependencies = [
  "opentelemetry",
  "opentelemetry-http",
@@ -7412,9 +7411,9 @@ dependencies = [
 
 [[package]]
 name = "salvo-proxy"
-version = "1.2.2"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9650e382170ae6d9738a1a334822d28066ae45160972d8c5ac02f6b609728c2"
+checksum = "a79e64d4ced6d5339aadcdfe431e79ef31d878b01d383a0f6fec36977f1b6925"
 dependencies = [
  "fastrand",
  "futures-util",
@@ -7431,9 +7430,9 @@ dependencies = [
 
 [[package]]
 name = "salvo-rate-limiter"
-version = "1.2.2"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ad9147c4e597771b13734881873962f32de337be899929cecbb63177e95e9b1"
+checksum = "d07a8ff3e478d3c3820129ef780eb2c7c4f0db4cf31b87432cfda0532894d5ab"
 dependencies = [
  "moka",
  "salvo_core",
@@ -7456,9 +7455,9 @@ dependencies = [
 
 [[package]]
 name = "salvo-serve-static"
-version = "1.2.2"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79da8daf48b8937d782e6eed00933fdca0f33f7737e21e2fcae31478dd8063d4"
+checksum = "a92f12dc42848b874bbf0ddc4f0c16b3a4ecc6e2fb058949e5c2fa2466a43010"
 dependencies = [
  "hex",
  "mime",
@@ -7529,9 +7528,9 @@ dependencies = [
 
 [[package]]
 name = "salvo_extra"
-version = "1.2.2"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54f64b3395dcfd91418157ccf1efe6161f7f0c21937678484a27e4c8c39c7a43"
+checksum = "7808a1a670b1dc3b54aa04247b8453e271a036371f0336b46fba657469e0d2dd"
 dependencies = [
  "salvo_core",
  "tracing",
