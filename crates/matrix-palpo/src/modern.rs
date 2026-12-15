@@ -89,9 +89,10 @@ impl HomeserverAdmin for PalpoAdmin {
     )]
     async fn query_user(&self, localpart: &str) -> Result<MatrixUser, anyhow::Error> {
         #[derive(Deserialize)]
-        #[allow(dead_code)]
         struct Response {
             user_id: String,
+            #[serde(default)]
+            can_link_account: bool,
             display_name: Option<String>,
             avatar_url: Option<String>,
             is_suspended: bool,
@@ -106,10 +107,13 @@ impl HomeserverAdmin for PalpoAdmin {
             .await
             .context("Failed to query user from Palpo")?;
 
-        let response = response
-            .error_for_palpo_error()
-            .await
-            .context("Unexpected HTTP response while querying user from Palpo")?;
+        let status = response.status();
+        let response = match response.error_for_palpo_error().await {
+            Err(err) if status == StatusCode::NOT_FOUND && err.errcode() == Some("M_NOT_FOUND") => {
+                return Err(pasion_matrix::MatrixUserNotFound.into());
+            }
+            result => result.context("Unexpected HTTP response while querying user from Palpo")?,
+        };
 
         let body: Response = response
             .json()
@@ -120,6 +124,10 @@ impl HomeserverAdmin for PalpoAdmin {
             displayname: body.display_name,
             avatar_url: body.avatar_url,
             deactivated: body.is_deactivated,
+            can_link_account: body.can_link_account
+                && !body.is_suspended
+                && !body.is_deactivated
+                && body.user_id == self.mxid(localpart),
         })
     }
 
@@ -213,8 +221,8 @@ impl HomeserverAdmin for PalpoAdmin {
         err(Debug),
     )]
     async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
-        // Palpo will give us an error if the localpart is not ASCII, so we bail out
-        // early
+        // Palpo will give us an error if the localpart is not ASCII, so we bail
+        // out early
         if !localpart.is_ascii() {
             return Ok(false);
         }

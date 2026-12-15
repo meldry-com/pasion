@@ -748,6 +748,7 @@ fn build_admin_router(router: Router, mount: &str) -> Router {
             Router::with_path("users")
                 .get(users::list_users)
                 .post(users::add_user)
+                .push(Router::with_path("link-existing").post(users::link_existing))
                 .push(Router::with_path("by-username/{username}").get(users::get_by_username))
                 .push(Router::with_path("batch-invite").post(users::batch_invite))
                 .push(

@@ -31,10 +31,23 @@ pub struct ConnectorCapabilities {
 }
 
 #[derive(Debug)]
+pub struct MatrixUserNotFound;
+
+impl std::fmt::Display for MatrixUserNotFound {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Matrix user not found")
+    }
+}
+
+impl std::error::Error for MatrixUserNotFound {}
+
+#[derive(Debug)]
 pub struct MatrixUser {
     pub displayname: Option<String>,
     pub avatar_url: Option<String>,
     pub deactivated: bool,
+    /// True only when the homeserver explicitly allows linking a local login.
+    pub can_link_account: bool,
 }
 
 /// Represents an optional mutation for a user profile field during

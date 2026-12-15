@@ -881,6 +881,67 @@ mod embedding_tests {
     use super::*;
 
     #[tokio::test]
+    async fn palpo_existing_account_contract() {
+        use wiremock::matchers::query_param;
+        crate::handlers::test_utils::setup();
+        let mock = MockServer::start().await;
+        let config = serde_json::from_value(serde_json::json!({
+            "homeserver":"example.com", "endpoint":mock.uri(), "secret":"test"
+        }))
+        .unwrap();
+        let registry = homeserver_connection_from_config(&config, reqwest::Client::new())
+            .await
+            .unwrap();
+        let hs = registry.primary_homeserver().unwrap();
+        Mock::given(method("GET"))
+            .and(path("/_palpo/mas/is_localpart_available"))
+            .and(query_param("localpart", "louise"))
+            .respond_with(ResponseTemplate::new(400).set_body_json(serde_json::json!({
+                "errcode":"M_USER_IN_USE", "error":"User ID already taken."
+            })))
+            .mount(&mock)
+            .await;
+        assert!(!hs.is_localpart_available("louise").await.unwrap());
+        Mock::given(method("GET"))
+            .and(path("/_palpo/mas/query_user"))
+            .and(query_param("localpart", "missing"))
+            .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
+                "errcode":"M_NOT_FOUND", "error":"User not found"
+            })))
+            .mount(&mock)
+            .await;
+        let missing = hs.query_user("missing").await.unwrap_err();
+        assert!(missing.is::<pasion_matrix::MatrixUserNotFound>());
+        // An unrecognized route (plain 404) must not be mistaken for a missing
+        // account.
+        let error = hs.query_user("unexpected").await.unwrap_err();
+        assert!(!error.is::<pasion_matrix::MatrixUserNotFound>());
+        for (name, domain, allowed, expected) in [
+            ("louise", "example.com", Some(true), true),
+            ("legacy", "example.com", None, false),
+            ("blocked", "example.com", Some(false), false),
+            ("foreign", "other.org", Some(true), false),
+        ] {
+            let mut body = serde_json::json!({
+                "user_id":format!("@{name}:{domain}"), "is_suspended":false, "is_deactivated":false
+            });
+            if let Some(allowed) = allowed {
+                body["can_link_account"] = allowed.into();
+            }
+            Mock::given(method("GET"))
+                .and(path("/_palpo/mas/query_user"))
+                .and(query_param("localpart", name))
+                .respond_with(ResponseTemplate::new(200).set_body_json(body))
+                .mount(&mock)
+                .await;
+            assert_eq!(
+                hs.query_user(name).await.unwrap().can_link_account,
+                expected
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn loopback_homeserver_bypasses_a_proxy_client() {
         crate::handlers::test_utils::setup();
         let mock = MockServer::start().await;
