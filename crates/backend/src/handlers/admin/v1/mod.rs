@@ -6,6 +6,7 @@ pub mod oauth2_clients;
 pub mod oauth2_sessions;
 pub mod personal_sessions;
 pub mod policy_data;
+pub mod registration_policy;
 pub mod site_config;
 pub mod upstream_oauth_links;
 pub mod upstream_oauth_providers;

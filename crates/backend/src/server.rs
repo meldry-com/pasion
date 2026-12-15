@@ -31,6 +31,7 @@ use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::{
     app_state::{AppState, inject_app_state},
+    handlers::admin::v1::registration_policy,
     listener::{ConnectionInfo, unix_or_tcp::UnixOrTcpListener},
 };
 
@@ -393,6 +394,7 @@ pub fn build_router(
             pasion_config::HttpResource::Discovery => router
                 .push(
                     Router::with_path("/.well-known/openid-configuration")
+                        .hoop(registration_policy::discovery)
                         .hoop(public_oidc_browser_cors())
                         .get(discovery::get),
                 )
@@ -458,6 +460,7 @@ fn build_human_router(router: Router, _templates: Templates) -> Router {
         )
         .push(
             Router::with_path("/upstream/callback/{provider_id}")
+                .hoop(registration_policy::effective)
                 .get(upstream_oauth2::callback::handler)
                 .post(upstream_oauth2::callback::handler),
         )
@@ -595,12 +598,17 @@ fn build_account_api_router(router: Router, mount: &str) -> Router {
         )
         .push(
             Router::with_path("bootstrap-admin-status")
+                .hoop(registration_policy::effective)
                 .get(bootstrap_admin_status::get)
                 .push(Router::with_path("initialize").post(bootstrap_admin_status::initialize))
                 .push(Router::with_path("claim").post(bootstrap_admin_status::post_claim)),
         )
         // Site config
-        .push(Router::with_path("site-config").get(site_config::get))
+        .push(
+            Router::with_path("site-config")
+                .hoop(registration_policy::effective)
+                .get(site_config::get),
+        )
         // Sessions
         .push(
             Router::with_path("devices")
@@ -641,10 +649,15 @@ fn build_account_api_router(router: Router, mount: &str) -> Router {
             Router::with_path("auth")
                 .push(Router::with_path("login").post(auth::login))
                 .push(Router::with_path("logout").post(auth::logout))
-                .push(Router::with_path("providers").get(auth::providers))
+                .push(
+                    Router::with_path("providers")
+                        .hoop(registration_policy::effective)
+                        .get(auth::providers),
+                )
                 // Registration
                 .push(
                     Router::with_path("register")
+                        .hoop(registration_policy::effective)
                         .post(register::post_register)
                         .push(
                             Router::with_path("{id}")
@@ -703,12 +716,14 @@ fn build_account_api_router(router: Router, mount: &str) -> Router {
         // Upstream OAuth2 link
         .push(
             Router::with_path("upstream-oauth2/link/{id}")
+                .hoop(registration_policy::effective)
                 .get(upstream_oauth2::get_link)
                 .post(upstream_oauth2::post_link),
         )
         // Flow engine
         .push(
             Router::with_path("flow")
+                .hoop(registration_policy::effective)
                 .push(Router::with_path("{slug}/start").post(flow::start_flow))
                 .push(
                     Router::with_path("session/{id}")
@@ -731,7 +746,16 @@ fn build_admin_router(router: Router, mount: &str) -> Router {
         // Version
         .push(Router::with_path("version").get(version::handler))
         // Site config
-        .push(Router::with_path("site-config").get(site_config::handler))
+        .push(
+            Router::with_path("site-config")
+                .hoop(registration_policy::effective)
+                .get(site_config::handler),
+        )
+        .push(
+            Router::with_path("registration-policy")
+                .get(registration_policy::get)
+                .patch(registration_policy::patch),
+        )
         // Operational health
         .push(Router::with_path("connector-health").get(connector_health::handler))
         .push(Router::with_path("notification-channels").get(notification_channels::handler))
@@ -1246,8 +1270,7 @@ mod mount_tests {
         "host"
     }
 
-    // Discovery and the SPA do not need a database connection. A deliberately
-    // unreachable DB catches accidental state-initialization/query coupling.
+    // Discovery and the SPA must remain available during a database outage.
     #[tokio::test]
     async fn mounted_state_and_middleware_do_not_leak_into_host_routes() {
         crate::handlers::test_utils::setup();
@@ -1313,6 +1336,12 @@ mod mount_tests {
         assert_eq!(res.status_code, Some(StatusCode::OK));
         let document: serde_json::Value =
             serde_json::from_str(&res.take_string().await.unwrap()).unwrap();
+        assert!(
+            !document["prompt_values_supported"]
+                .as_array()
+                .unwrap()
+                .contains(&serde_json::json!("create"))
+        );
         assert_eq!(document["issuer"], "https://example.com/_pasion/");
         assert_eq!(
             document["token_endpoint"],

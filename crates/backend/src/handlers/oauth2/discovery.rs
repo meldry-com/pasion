@@ -16,11 +16,9 @@ use pasion_keystore::Keystore;
 use salvo::prelude::*;
 use serde::Serialize;
 
-/// Cached, pre-built discovery document. The metadata only depends on
-/// process-stable inputs (`UrlBuilder`, `Keystore`, `SiteConfig`), so we build
-/// it once on the first request and clone the cached value thereafter.
+/// The prompt=create capability can change without restarting the server.
 #[cfg(not(test))]
-static DISCOVERY: OnceLock<DiscoveryResponse> = OnceLock::new();
+static DISCOVERY: [OnceLock<DiscoveryResponse>; 2] = [OnceLock::new(), OnceLock::new()];
 
 #[derive(Debug, Clone, Serialize)]
 struct DiscoveryResponse {
@@ -47,7 +45,15 @@ fn get_inner(depot: &Depot) -> Json<DiscoveryResponse> {
     #[cfg(test)]
     let document = build_discovery(depot);
     #[cfg(not(test))]
-    let document = DISCOVERY.get_or_init(|| build_discovery(depot)).clone();
+    let document = {
+        let enabled = depot
+            .get::<SiteConfig>("site_config")
+            .expect("site config")
+            .password_registration_enabled;
+        DISCOVERY[usize::from(enabled)]
+            .get_or_init(|| build_discovery(depot))
+            .clone()
+    };
     Json(document)
 }
 

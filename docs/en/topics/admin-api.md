@@ -3,9 +3,22 @@
 Pasion provides a REST-like API for administrators to manage the service.
 This API is intended to build tools on top of Pasion, and is only available to administrators.
 
+## Live registration policy
+
+Apply the Pasion database migrations and upgrade all replicas before using **Users → Sign-in accounts → Registration** in Padmin. **Server default** keeps the original server configuration, including legacy per-method flags. A saved override takes precedence over that configuration across restarts and redeployments. It does not edit the configuration file or the Paloud workspace settings.
+
+With admin authorization, read `GET /api/admin/v1/registration-policy`. The response includes the effective `registration_mode` (possibly null for legacy settings), nullable `override_mode`, and `revision`. Send `PATCH` to the same URL with the revision you read, for example `{"registration_mode":"closed","revision":0}`. On HTTP 409, reload and review the new policy before retrying.
+
+- `open` allows public signup, including password registration when password login is enabled.
+- `invite_only` requires password login and a valid registration token. Existing valid tokens remain usable.
+- `closed` blocks self-registration. Existing users can sign in and administrators can provision members.
+- `inherit` removes the override and restores the loaded server configuration.
+
+Changes apply to subsequent requests on all instances sharing the Pasion database without restarting the workspace. This policy controls Pasion signup only. Check any separate Palpo registration endpoint independently.
+
 ## Private community accounts
 
-Keep public registration disabled. For new members, use **Pasion → Local Accounts → Create account** in Padmin. Pasion provisions the Matrix user on Palpo.
+Keep public registration disabled. For new members, use **Users → Sign-in accounts → Create account** in Padmin. Pasion provisions the Matrix user on Palpo.
 
 For an existing Matrix user, verify the member’s identity and server first. Choose **Link existing Matrix user**, enter only the local username (for example, `louise`), and confirm. Set a password on the resulting account page if the member uses password sign-in. Linking does not copy a Palpo password or change the Matrix profile.
 
