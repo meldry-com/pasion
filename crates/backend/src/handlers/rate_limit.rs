@@ -18,7 +18,7 @@ use std::{
 
 use pasion_config::{RateLimiterConfiguration, RateLimitingConfig};
 use pasion_data::{User, UserEmailAuthentication, UserPhoneAuthentication};
-use salvo::rate_limiter::{CelledQuota, MokaStore, RateGuard, RateStore, SlidingGuard};
+use salvo::rate_limiter::{CelledQuota, MokaStore, RateStore, SlidingGuard};
 use ulid::Ulid;
 
 // ---------------------------------------------------------------------------
@@ -137,10 +137,11 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static> KeyedLimiter<K> {
 
     /// Check whether `key` is allowed. Returns `true` if within limits.
     async fn check(&self, key: &K) -> bool {
-        let mut guard = self.store.load_guard(key, &self.template).await.unwrap();
-        let allowed = guard.verify(&self.quota).await;
-        self.store.save_guard(key.clone(), guard).await.unwrap();
-        allowed
+        self.store
+            .verify_guard(key.clone(), &self.template, &self.quota)
+            .await
+            .unwrap()
+            .allowed
     }
 }
 
