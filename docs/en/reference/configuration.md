@@ -325,6 +325,11 @@ account:
   # Existing valid Pasion registration tokens are accepted. Revoke old ones
   # before switching. Invitations do not grant admin rights or room access.
   # registration_mode: closed
+  # For an empty site in closed or invite_only mode, enable password login
+  # and set a random bootstrap_admin_token of at least 32 characters.
+  # Open /register?kind=bootstrap and enter the token there. Disable this
+  # option after setup. Existing users can claim from account settings.
+  # bootstrap_empty_site: true
 
   # Whether to enable self-service password registration
   #

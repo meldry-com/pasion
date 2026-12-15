@@ -102,6 +102,10 @@ account:
   # 可从 Padmin 的 Pasion 账号页面生成一次性邀请。切换前请撤销不再使用的
   # Pasion 注册令牌，所有仍然有效的令牌均可使用。邀请不授予管理员或房间权限。
   # registration_mode: closed
+  # 仅在没有用户的 closed 或 invite_only 站点，启用密码登录并设置至少 32 个字符的
+  # 随机 bootstrap_admin_token 后，可访问 /register?kind=bootstrap 手动输入令牌。
+  # 初始化后关闭此选项。已有账号请登录后从账号设置领取权限。
+  # bootstrap_empty_site: true
   password_registration_enabled: false
   login_with_email_allowed: false
 

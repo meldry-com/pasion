@@ -152,6 +152,7 @@ pub fn test_site_config() -> SiteConfig {
         password_registration_enabled: true,
         registration_token_required: false,
         bootstrap_admin_token: None,
+        bootstrap_empty_site: false,
         email_change_allowed: true,
         displayname_change_allowed: true,
         password_change_allowed: true,
@@ -357,6 +358,7 @@ impl TestState {
                     .post(crate::handlers::oauth2::device::authorize::post),
             )
             // REST API
+            .push(Router::with_path("/api/v1/bootstrap-admin-status/initialize").post(crate::handlers::account::bootstrap_admin_status::initialize))
             .push(Router::with_path("/api/v1/auth/register")
                 .post(crate::handlers::account::register::post_register)
                 .push(Router::with_path("{id}/display-name").post(crate::handlers::account::register::post_display_name))

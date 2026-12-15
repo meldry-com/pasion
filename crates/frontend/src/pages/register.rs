@@ -34,6 +34,9 @@ pub fn Register(kind: Option<String>, id: Option<String>) -> Element {
     let providers_data = use_resource(|| async {
         crate::api::api_get::<ProvidersResponse>("/auth/providers").await
     });
+    if kind.as_deref() == Some("bootstrap") {
+        return rsx! { Layout { InitializeAdmin {} } };
+    }
     let binding = providers_data.read();
 
     match &*binding {
@@ -48,6 +51,70 @@ pub fn Register(kind: Option<String>, id: Option<String>) -> Element {
             }
         },
         None => rsx! { Layout { p { "Loading…" } } },
+    }
+}
+
+#[component]
+fn InitializeAdmin() -> Element {
+    let availability = use_resource(|| async {
+        crate::api::api_get::<BootstrapAdminStatus>("/bootstrap-admin-status").await
+    });
+    let mut username = use_signal(String::new);
+    let mut token = use_signal(String::new);
+    let mut first = use_signal(String::new);
+    let mut second = use_signal(String::new);
+    let mut busy = use_signal(|| false);
+    let mut message = use_signal(String::new);
+    let mut done = use_signal(|| false);
+    if done() {
+        return rsx! { p { "Administrator created. " Link { to: Route::Login {}, "Sign in" } } };
+    }
+    match availability.read().as_ref() {
+        None => return rsx! { LoadingSpinner { inline: true } },
+        Some(Ok(status)) if status.can_initialize_admin => {}
+        Some(Ok(_)) => {
+            return rsx! { p { "First account setup is unavailable. Existing users can sign in and check account settings." } };
+        }
+        Some(Err(_)) => {
+            return rsx! { p { "Could not check administrator setup. Refresh to retry." } };
+        }
+    }
+    rsx! {
+        div { class: "login-container",
+            h1 { class: "heading-md login-title", "Set up the first administrator" }
+            p { "Use the bootstrap token from your workspace settings. Public registration will stay disabled." }
+            if !message().is_empty() { div { class: "alert alert-critical", "{message}" } }
+            form { class: "form-root", onsubmit: move |event| {
+                event.prevent_default();
+                if busy() { return; }
+                if first().is_empty() || first() != second() {
+                    message.set("Enter matching passwords.".into());
+                    return;
+                }
+                let body = serde_json::json!({"username":username(), "token":token(), "password":first()});
+                busy.set(true);
+                spawn(async move {
+                    let result = crate::api::api_post::<crate::api::types::ClaimBootstrapAdminResponse>(
+                        "/bootstrap-admin-status/initialize", body).await;
+                    busy.set(false);
+                    token.set(String::new());
+                    first.set(String::new());
+                    second.set(String::new());
+                    if result.is_ok_and(|v| v.status == "created") {
+                        done.set(true);
+                    } else {
+                        message.set("Setup failed. Check the token, username and password strength, or refresh to check whether setup is still available.".into());
+                    }
+                });
+            },
+                label { class:"form-label", r#for:"owner-name", "Username" }
+                input { id:"owner-name", class:"form-input", required:true, autocomplete:"username", value:"{username}", oninput: move |e| username.set(e.value()) }
+                label { class:"form-label", r#for:"owner-token", "Bootstrap token" }
+                input { id:"owner-token", class:"form-input", required:true, r#type:"password", autocomplete:"off", value:"{token}", oninput: move |e| token.set(e.value()) }
+                PasswordCreationDoubleInput { new_password:first, new_password_again:second }
+                button { class:"btn btn-primary btn-block", r#type:"submit", disabled:busy(), "Create administrator" }
+            }
+        }
     }
 }
 

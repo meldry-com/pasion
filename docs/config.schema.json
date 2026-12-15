@@ -3717,6 +3717,10 @@
             "string",
             "null"
           ]
+        },
+        "bootstrap_empty_site": {
+          "description": "Permit token-authorized setup of an empty, restricted site.",
+          "type": "boolean"
         }
       }
     },
