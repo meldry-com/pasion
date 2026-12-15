@@ -17,6 +17,9 @@ use crate::handlers::account::service::registration::{
 #[derive(Debug, Serialize, ToSchema)]
 pub struct BootstrapAdminStatusResponse {
     pub registration_mode: Option<String>,
+    /// Indicates live policy support without exposing the admin revision or
+    /// credentials.
+    pub registration_policy_source: Option<String>,
     pub supports_invite_only: bool,
     pub can_initialize_admin: bool,
     pub has_admin: bool,
@@ -61,6 +64,7 @@ async fn load_bootstrap_admin_status_from(
 
     Ok(BootstrapAdminStatusResponse {
         registration_mode: config.registration_mode(),
+        registration_policy_source: None,
         supports_invite_only: true,
         can_initialize_admin: !has_admin
             && initialization_token(config).is_some()
@@ -75,9 +79,20 @@ async fn load_bootstrap_admin_status_from(
 pub async fn get(depot: &Depot) -> Result<Json<BootstrapAdminStatusResponse>, RouteError> {
     let config = depot.site_config()?;
     let mut repo = depot.repo().await?;
-    Ok(Json(
-        load_bootstrap_admin_status_from(&config, &mut repo).await?,
-    ))
+    let mut status = load_bootstrap_admin_status_from(&config, &mut repo).await?;
+    status.registration_policy_source =
+        depot
+            .get::<bool>("registration_overridden")
+            .ok()
+            .map(|overridden| {
+                if *overridden {
+                    "override"
+                } else {
+                    "configuration"
+                }
+                .to_owned()
+            });
+    Ok(Json(status))
 }
 
 #[derive(Deserialize, ToSchema)]
