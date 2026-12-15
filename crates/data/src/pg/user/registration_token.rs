@@ -135,13 +135,13 @@ macro_rules! apply_token_filter {
                 query = query.filter(
                     user_registration_tokens::expires_at
                         .is_not_null()
-                        .and(user_registration_tokens::expires_at.lt(now)),
+                        .and(user_registration_tokens::expires_at.le(now)),
                 );
             } else {
                 query = query.filter(
                     user_registration_tokens::expires_at
                         .is_null()
-                        .or(user_registration_tokens::expires_at.ge(now)),
+                        .or(user_registration_tokens::expires_at.gt(now)),
                 );
             }
         }
@@ -151,7 +151,7 @@ macro_rules! apply_token_filter {
             // A token is valid if:
             // 1. usage_limit IS NULL OR times_used < usage_limit
             // 2. revoked_at IS NULL
-            // 3. expires_at IS NULL OR expires_at >= now
+            // 3. expires_at IS NULL OR expires_at > now
             if is_valid {
                 query = query
                     .filter(
@@ -164,7 +164,7 @@ macro_rules! apply_token_filter {
                     .filter(
                         user_registration_tokens::expires_at
                             .is_null()
-                            .or(user_registration_tokens::expires_at.ge(now)),
+                            .or(user_registration_tokens::expires_at.gt(now)),
                     );
             } else {
                 // Not valid: at least one validity condition fails
@@ -176,7 +176,7 @@ macro_rules! apply_token_filter {
                     .or(user_registration_tokens::revoked_at.is_not_null())
                     .or(user_registration_tokens::expires_at
                         .is_not_null()
-                        .and(user_registration_tokens::expires_at.lt(now))),
+                        .and(user_registration_tokens::expires_at.le(now))),
                 );
             }
         }
@@ -362,15 +362,15 @@ impl UserRegistrationTokenRepository for PgUserRegistrationTokenRepository<'_> {
     ) -> Result<UserRegistrationToken, Self::Error> {
         let now = clock.now();
 
-        // Use raw SQL for the UPDATE ... RETURNING pattern with an expression
-        // (times_used = times_used + 1), since diesel's update builder does not
-        // directly support incrementing a column and returning in one step
-        // without a custom expression.
+        // A previously validated token may have changed. PostgreSQL rechecks
+        // these predicates after waiting for a concurrent update to commit.
         let new_times_used: i32 = diesel::sql_query(
             "UPDATE user_registration_tokens \
              SET times_used = times_used + 1, \
                  last_used_at = $2 \
              WHERE id = $1 AND revoked_at IS NULL \
+               AND (expires_at IS NULL OR expires_at > $2) \
+               AND (usage_limit IS NULL OR times_used < usage_limit) \
              RETURNING times_used",
         )
         .bind::<diesel::sql_types::Uuid, _>(Uuid::from(token.id))
@@ -518,6 +518,73 @@ mod tests {
     use time::Duration as SignedDuration;
 
     use crate::PgRepositoryFactory;
+
+    #[tokio::test]
+    async fn concurrent_redemption_respects_single_use_limit() {
+        let factory = PgRepositoryFactory::new(crate::test_utils::setup_test_pool().await);
+        let mut rng = ChaChaRng::seed_from_u64(42);
+        let clock = MockClock::default();
+        let mut repo = factory.create().await.unwrap();
+        let token = repo
+            .user_registration_token()
+            .add(&mut rng, &clock, "single".to_owned(), Some(1), None)
+            .await
+            .unwrap();
+        repo.save().await.unwrap();
+
+        let redeem = || async {
+            let mut repo = factory.create().await.unwrap();
+            let result = repo
+                .user_registration_token()
+                .use_token(&clock, token.clone())
+                .await;
+            if result.is_ok() {
+                repo.save().await.unwrap();
+            } else {
+                repo.cancel().await.unwrap();
+            }
+            result.is_ok()
+        };
+        let (a, b) = tokio::join!(redeem(), redeem());
+        assert_ne!(a, b);
+        let mut repo = factory.create().await.unwrap();
+        let stored = repo
+            .user_registration_token()
+            .lookup(token.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.times_used, 1);
+    }
+
+    #[tokio::test]
+    async fn expiry_boundary_and_revocation_reject_stale_tokens() {
+        let mut repo = PgRepositoryFactory::new(crate::test_utils::setup_test_pool().await)
+            .create()
+            .await
+            .unwrap();
+        let mut rng = ChaChaRng::seed_from_u64(42);
+        let clock = MockClock::default();
+        let mut tokens = repo.user_registration_token();
+        let expiring = tokens
+            .add(&mut rng, &clock, "expires".to_owned(), None, None)
+            .await
+            .unwrap();
+        tokens
+            .set_expiry(expiring.clone(), Some(clock.now()))
+            .await
+            .unwrap();
+        let filter = UserRegistrationTokenFilter::new(clock.now());
+        assert_eq!(tokens.count(filter.with_expired(true)).await.unwrap(), 1);
+        assert_eq!(tokens.count(filter.with_valid(true)).await.unwrap(), 0);
+        assert!(tokens.use_token(&clock, expiring).await.is_err());
+        let revoked = tokens
+            .add(&mut rng, &clock, "revoked".to_owned(), None, None)
+            .await
+            .unwrap();
+        tokens.revoke(&clock, revoked.clone()).await.unwrap();
+        assert!(tokens.use_token(&clock, revoked).await.is_err());
+    }
 
     #[tokio::test]
     async fn test_unrevoke() {
