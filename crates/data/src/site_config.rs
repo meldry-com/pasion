@@ -46,6 +46,8 @@ pub struct SiteConfig {
     /// None for legacy channel-specific settings, Some(false) for explicit
     /// closure.
     pub self_registration: Option<bool>,
+    /// Only password signup can validate and consume an invitation.
+    pub invite_only: bool,
 
     /// Time-to-live of access tokens.
     pub access_token_ttl: SignedDuration,
@@ -130,6 +132,9 @@ impl SiteConfig {
     /// Configured signup ceiling, omitted on legacy installations.
     #[must_use]
     pub fn registration_mode(&self) -> Option<String> {
+        if self.invite_only {
+            return Some("invite_only".to_owned());
+        }
         self.self_registration
             .map(|open| if open { "open" } else { "closed" }.to_owned())
     }

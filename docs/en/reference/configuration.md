@@ -319,6 +319,11 @@ account:
   # and completion of pending registrations. Existing users can still sign in
   # and administrators can provision users. "open" respects channel settings.
   # Omit this key to retain legacy behavior.
+  # Use invite_only with password registration enabled to require a Pasion
+  # invitation. First-time upstream and enrollment signup are blocked.
+  # Create a single-use invitation in Padmin under Pasion accounts.
+  # Existing valid Pasion registration tokens are accepted. Revoke old ones
+  # before switching. Invitations do not grant admin rights or room access.
   # registration_mode: closed
 
   # Whether to enable self-service password registration

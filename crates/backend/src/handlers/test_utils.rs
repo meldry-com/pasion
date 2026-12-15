@@ -148,6 +148,7 @@ pub fn test_site_config() -> SiteConfig {
         imprint: None,
         password_login_enabled: true,
         self_registration: None,
+        invite_only: false,
         password_registration_enabled: true,
         registration_token_required: false,
         bootstrap_admin_token: None,
@@ -358,6 +359,7 @@ impl TestState {
             // REST API
             .push(Router::with_path("/api/v1/auth/register")
                 .post(crate::handlers::account::register::post_register)
+                .push(Router::with_path("{id}/display-name").post(crate::handlers::account::register::post_display_name))
                 .push(Router::with_path("{id}/finish").post(crate::handlers::account::register::post_finish))
                 .push(Router::with_path("{id}/resend-verification").post(crate::handlers::account::register::post_resend_verification)))
             .push(Router::with_path("/api/v1/flow/{slug}/start").post(crate::handlers::account::flow::start_flow))

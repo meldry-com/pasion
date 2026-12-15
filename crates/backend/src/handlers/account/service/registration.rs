@@ -39,6 +39,7 @@ use crate::handlers::{
 };
 
 pub struct StartPasswordRegistrationRequest {
+    pub registration_token: Option<UserRegistrationToken>,
     pub username: String,
     pub email: Option<String>,
     pub phone: Option<String>,
@@ -51,6 +52,8 @@ pub struct StartPasswordRegistrationRequest {
 }
 
 pub struct BeginPasswordRegistrationRequest {
+    pub registration_token: Option<String>,
+    pub registration_token_required: bool,
     pub username: String,
     pub email: Option<String>,
     pub phone: Option<String>,
@@ -68,6 +71,7 @@ pub struct BeginPasswordRegistrationRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BeginPasswordRegistrationIssue {
+    InvalidInvitation,
     RegistrationDisabled,
     UsernameRequired,
     UsernameExists,
@@ -91,6 +95,7 @@ impl BeginPasswordRegistrationIssue {
     #[must_use]
     pub fn as_api_error(&self) -> String {
         match self {
+            Self::InvalidInvitation => "registration_token_invalid".into(),
             Self::RegistrationDisabled => "registration_disabled".into(),
             Self::UsernameRequired => "username_required".into(),
             Self::UsernameExists => "username_exists".into(),
@@ -846,6 +851,13 @@ async fn start_password_registration(
         )
         .await?;
 
+    if let Some(token) = request.registration_token {
+        registration = repo
+            .user_registration()
+            .set_registration_token(registration, &token)
+            .await?;
+    }
+
     if let Some(terms_url) = request.terms_url {
         registration = repo
             .user_registration()
@@ -939,6 +951,29 @@ pub async fn begin_password_registration(
 
     let mut repo = repo_factory.create().await?;
     let mut issues: Vec<BeginPasswordRegistrationIssue> = Vec::new();
+    let registration_token = if request.registration_token_required {
+        if limiter.check_registration(request.requester).await.is_err() {
+            return Ok(BeginPasswordRegistrationResult::Rejected {
+                issues: vec![BeginPasswordRegistrationIssue::RateLimited],
+            });
+        }
+        let token = match request
+            .registration_token
+            .as_deref()
+            .filter(|v| !v.is_empty())
+        {
+            Some(value) => repo.user_registration_token().find_by_token(value).await?,
+            None => None,
+        };
+        let Some(valid) = token.filter(|t| t.is_valid(clock.now())) else {
+            return Ok(BeginPasswordRegistrationResult::Rejected {
+                issues: vec![BeginPasswordRegistrationIssue::InvalidInvitation],
+            });
+        };
+        Some(valid)
+    } else {
+        None
+    };
 
     if request.username.is_empty() {
         issues.push(BeginPasswordRegistrationIssue::UsernameRequired);
@@ -1052,7 +1087,9 @@ pub async fn begin_password_registration(
     if issues.is_empty() {
         let mut rate_limited = false;
 
-        if let Err(error) = limiter.check_registration(request.requester).await {
+        if !request.registration_token_required
+            && let Err(error) = limiter.check_registration(request.requester).await
+        {
             tracing::warn!(error = &error as &dyn std::error::Error);
             rate_limited = true;
         }
@@ -1090,6 +1127,7 @@ pub async fn begin_password_registration(
         clock,
         password_manager,
         StartPasswordRegistrationRequest {
+            registration_token,
             username: request.username,
             email,
             phone,
@@ -1689,25 +1727,26 @@ pub async fn prepare_registration_completion(
 ) -> Result<PreparedRegistrationCompletion, PrepareRegistrationCompletionError> {
     let registration = progress.registration;
 
-    let registration_token = if registration_token_required {
-        if let Some(registration_token_id) = registration.user_registration_token_id {
-            let registration_token = repo
-                .user_registration_token()
-                .lookup(registration_token_id)
-                .await?
-                .ok_or(PrepareRegistrationCompletionError::RegistrationTokenMissing)?;
+    let registration_token =
+        if registration_token_required || registration.user_registration_token_id.is_some() {
+            if let Some(registration_token_id) = registration.user_registration_token_id {
+                let registration_token = repo
+                    .user_registration_token()
+                    .lookup(registration_token_id)
+                    .await?
+                    .ok_or(PrepareRegistrationCompletionError::RegistrationTokenMissing)?;
 
-            if !registration_token.is_valid(clock.now()) {
-                return Err(PrepareRegistrationCompletionError::RegistrationTokenInvalid);
+                if !registration_token.is_valid(clock.now()) {
+                    return Err(PrepareRegistrationCompletionError::RegistrationTokenInvalid);
+                }
+
+                Some(registration_token)
+            } else {
+                return Err(PrepareRegistrationCompletionError::RegistrationTokenRequired);
             }
-
-            Some(registration_token)
         } else {
-            return Err(PrepareRegistrationCompletionError::RegistrationTokenRequired);
-        }
-    } else {
-        None
-    };
+            None
+        };
 
     let email_authentication = if registration.email_authentication_id.is_some() {
         let email_authentication = progress

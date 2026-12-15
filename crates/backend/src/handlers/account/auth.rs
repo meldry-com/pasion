@@ -69,6 +69,7 @@ pub struct ProvidersResponse {
     pub password_login_enabled: bool,
     pub password_registration_enabled: bool,
     pub registration_mode: Option<String>,
+    pub registration_token_required: bool,
     pub account_recovery_allowed: bool,
 }
 
@@ -289,6 +290,7 @@ pub async fn providers(depot: &Depot) -> Result<Json<ProvidersResponse>, RouteEr
         password_login_enabled: site_config.password_login_enabled,
         password_registration_enabled: site_config.password_registration_enabled,
         registration_mode: site_config.registration_mode(),
+        registration_token_required: site_config.registration_token_required,
         account_recovery_allowed: site_config.account_recovery_allowed,
     }))
 }

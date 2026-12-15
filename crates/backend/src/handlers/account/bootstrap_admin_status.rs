@@ -17,6 +17,7 @@ use crate::handlers::account::service::registration::{
 #[derive(Debug, Serialize, ToSchema)]
 pub struct BootstrapAdminStatusResponse {
     pub registration_mode: Option<String>,
+    pub supports_invite_only: bool,
     pub has_admin: bool,
     pub token_configured: bool,
     pub setup_required: bool,
@@ -43,6 +44,7 @@ async fn load_bootstrap_admin_status_from(
 
     Ok(BootstrapAdminStatusResponse {
         registration_mode: config.registration_mode(),
+        supports_invite_only: true,
         has_admin,
         token_configured,
         setup_required: token_configured && !has_admin,
@@ -189,6 +191,7 @@ mod tests {
             .unwrap();
         repo.cancel().await.unwrap();
 
+        assert!(payload.supports_invite_only);
         assert!(payload.has_admin);
         assert!(payload.token_configured);
         assert!(!payload.setup_required);

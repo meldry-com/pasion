@@ -53,6 +53,15 @@ pub fn Register(kind: Option<String>, id: Option<String>) -> Element {
 
 #[component]
 fn RegisterPage(providers: ProvidersResponse, authorization_grant_id: Option<String>) -> Element {
+    let mut invitation = use_signal(|| {
+        web_sys::window()
+            .and_then(|window| window.location().hash().ok())
+            .and_then(|hash| {
+                web_sys::UrlSearchParams::new_with_str(hash.trim_start_matches('#')).ok()
+            })
+            .and_then(|params| params.get("invite"))
+            .unwrap_or_default()
+    });
     let mut username = use_signal(String::new);
     let mut email = use_signal(String::new);
     let mut phone = use_signal(String::new);
@@ -64,7 +73,9 @@ fn RegisterPage(providers: ProvidersResponse, authorization_grant_id: Option<Str
     if providers.registration_mode.as_deref() == Some("closed") {
         return rsx! { p { "Registration is closed. Contact your administrator for an account." } };
     }
-    let has_providers = !providers.providers.is_empty();
+    let needs_token = providers.registration_token_required;
+    let has_providers = !providers.providers.is_empty()
+        && providers.registration_mode.as_deref() != Some("invite_only");
     let reg_enabled = providers.password_registration_enabled;
 
     rsx! {
@@ -84,6 +95,7 @@ fn RegisterPage(providers: ProvidersResponse, authorization_grant_id: Option<Str
                         onsubmit: move |e| {
                             e.prevent_default();
                             e.stop_propagation();
+                            let token = needs_token.then(|| invitation.to_string());
                             let user = username.to_string();
                             let em = email.to_string();
                             let ph = phone.to_string();
@@ -113,6 +125,7 @@ fn RegisterPage(providers: ProvidersResponse, authorization_grant_id: Option<Str
                                     "/auth/register",
                                     serde_json::json!({
                                         "username": user,
+                                        "registration_token": token,
                                         "email": if em.is_empty() { serde_json::Value::Null } else { serde_json::Value::String(em) },
                                         "phone": if ph.is_empty() { serde_json::Value::Null } else { serde_json::Value::String(ph) },
                                         "password": pw,
@@ -129,7 +142,10 @@ fn RegisterPage(providers: ProvidersResponse, authorization_grant_id: Option<Str
                                         }
                                     }
                                     Ok(resp) => {
-                                        let msg = resp.error.unwrap_or_else(|| "Registration failed.".to_owned());
+                                        let msg = match resp.error.as_deref() {
+                                            Some("registration_token_invalid") => "This invitation is invalid, expired or already used. Ask your administrator for a new one.".to_owned(),
+                                            _ => resp.error.unwrap_or_else(|| "Registration failed.".to_owned()),
+                                        };
                                         error.set(Some(msg));
                                     }
                                     Err(e) => error.set(Some(e)),
@@ -138,6 +154,17 @@ fn RegisterPage(providers: ProvidersResponse, authorization_grant_id: Option<Str
                         },
 
                         div { class: "form-field",
+                            if needs_token {
+                                label { class: "form-label", "Invitation code" }
+                                input {
+                                    class: "form-input",
+                                    r#type: "password",
+                                    autocomplete: "off",
+                                    required: true,
+                                    value: "{invitation}",
+                                    oninput: move |e| invitation.set(e.value()),
+                                }
+                            }
                             label { class: "form-label", "Username" }
                             input {
                                 class: "form-input",
@@ -552,6 +579,7 @@ fn registration_error_message(code: &str) -> String {
         "email_already_verified" => "This email has already been verified.".to_owned(),
         "email_invalid" => "Please enter a valid email address.".to_owned(),
         "email_in_use" => "This email is already in use.".to_owned(),
+        "registration_token_invalid" | "registration_token_required" => "This invitation is missing or no longer valid. Ask your administrator for a new one.".to_owned(),
         "bootstrap_admin_token_invalid" => {
             "That admin bootstrap token is not valid. Clear the field to continue as a regular user, or enter the correct token to claim the first administrator account.".to_owned()
         }

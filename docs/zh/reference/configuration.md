@@ -98,6 +98,9 @@ account:
   # 可选。closed 阻止密码、上游首次开户、邀请注册和待完成的注册。
   # 已有用户仍可登录，管理员仍可创建用户。open 保留各渠道限制。
   # 省略时沿用旧配置行为。
+  # 使用 invite_only 时还需启用密码注册。首次上游开户和独立注册流程会被阻止。
+  # 可从 Padmin 的 Pasion 账号页面生成一次性邀请。切换前请撤销不再使用的
+  # Pasion 注册令牌，所有仍然有效的令牌均可使用。邀请不授予管理员或房间权限。
   # registration_mode: closed
   password_registration_enabled: false
   login_with_email_allowed: false

@@ -63,6 +63,83 @@ async fn registration_closed_denies_self_service_but_allows_admin_provisioning()
 }
 
 #[tokio::test]
+async fn invitation_registration_binds_token_and_consumes_only_at_finish() {
+    setup();
+    let pool = pasion_data::test_utils::setup_test_pool().await;
+    let mut config = crate::handlers::test_utils::test_site_config();
+    config.invite_only = true;
+    config.registration_token_required = true;
+    config.password_registration_contact_required = false;
+    let state = TestState::from_pool_with_site_config(pool, config)
+        .await
+        .unwrap();
+    let mut repo = state.repository().await.unwrap();
+    let mut rng = ChaChaRng::seed_from_u64(51);
+    let invitation = repo
+        .user_registration_token()
+        .add(&mut rng, &state.clock, "invite".to_owned(), Some(1), None)
+        .await
+        .unwrap();
+    repo.save().await.unwrap();
+    let register = |token: Option<&str>| {
+        Request::post("/api/v1/auth/register").json(serde_json::json!({
+        "username":"invitee", "password":"test-A9_long-password", "password_confirm":"test-A9_long-password", "registration_token":token
+    }))
+    };
+    let rejected: serde_json::Value = state.request(register(None)).await.json();
+    assert_eq!(
+        rejected["error"], "registration_token_invalid",
+        "{rejected}"
+    );
+    let started: serde_json::Value = state.request(register(Some("invite"))).await.json();
+    assert_eq!(started["status"], "success", "{started}");
+    let id = started["id"].as_str().unwrap();
+    let mut repo = state.repository().await.unwrap();
+    let pending = repo
+        .user_registration()
+        .lookup(id.parse().unwrap())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(pending.user_registration_token_id, Some(invitation.id));
+    assert_eq!(
+        repo.user_registration_token()
+            .lookup(invitation.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .times_used,
+        0
+    );
+    repo.cancel().await.unwrap();
+    let named: serde_json::Value = state
+        .request(
+            Request::post(format!("/api/v1/auth/register/{id}/display-name"))
+                .json(serde_json::json!({"display_name":"Invitee"})),
+        )
+        .await
+        .json();
+    assert_eq!(named["status"], "success", "{named}");
+    let finished: serde_json::Value = state
+        .request(
+            Request::post(format!("/api/v1/auth/register/{id}/finish")).json(serde_json::json!({})),
+        )
+        .await
+        .json();
+    assert_eq!(finished["status"], "success", "{finished}");
+    let mut repo = state.repository().await.unwrap();
+    assert_eq!(
+        repo.user_registration_token()
+            .lookup(invitation.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .times_used,
+        1
+    );
+}
+
+#[tokio::test]
 async fn test_add_user() {
     setup();
     let pool = pasion_data::test_utils::setup_test_pool().await;

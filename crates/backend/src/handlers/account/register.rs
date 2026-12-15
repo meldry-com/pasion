@@ -64,6 +64,7 @@ pub(super) fn ensure_registration_open(config: &pasion_data::SiteConfig) -> Resu
 
 #[derive(Deserialize, ToSchema)]
 pub struct RegisterInput {
+    pub registration_token: Option<String>,
     pub username: String,
     #[serde(default)]
     pub email: Option<String>,
@@ -134,6 +135,8 @@ pub async fn post_register(
         policy_factory.as_ref(),
         &limiter,
         BeginPasswordRegistrationRequest {
+            registration_token: input.registration_token,
+            registration_token_required: site_config.registration_token_required,
             username: input.username,
             email: input.email,
             phone: if site_config.phone_verification_enabled {
@@ -193,36 +196,37 @@ pub async fn post_register(
 
     // If the flow engine is enabled, start a flow session alongside the
     // legacy registration so the frontend can choose the flow-based path.
-    let flow_session_id = if site_config.flow_engine_enabled {
-        let mut rng = make_rng();
-        let (flow_def, bindings) = default_registration_flow(&mut *rng);
-        let plan = FlowExecutor::plan(flow_def, bindings);
+    let flow_session_id =
+        if site_config.flow_engine_enabled && !site_config.registration_token_required {
+            let mut rng = make_rng();
+            let (flow_def, bindings) = default_registration_flow(&mut *rng);
+            let plan = FlowExecutor::plan(flow_def, bindings);
 
-        let now = time::OffsetDateTime::now_utc();
-        let session_id = new_id(now, &mut *rng);
+            let now = time::OffsetDateTime::now_utc();
+            let session_id = new_id(now, &mut *rng);
 
-        let session = FlowSession {
-            id: session_id,
-            flow_id: plan.flow.id,
-            current_stage_index: 0,
-            status: FlowSessionStatus::InProgress,
-            context: Value::Object(serde_json::Map::new()),
-            ip_address: None,
-            user_agent: None,
-            created_at: now,
-            updated_at: now,
-            expires_at: now + time::Duration::hours(1),
-            completed_at: None,
+            let session = FlowSession {
+                id: session_id,
+                flow_id: plan.flow.id,
+                current_stage_index: 0,
+                status: FlowSessionStatus::InProgress,
+                context: Value::Object(serde_json::Map::new()),
+                ip_address: None,
+                user_agent: None,
+                created_at: now,
+                updated_at: now,
+                expires_at: now + time::Duration::hours(1),
+                completed_at: None,
+            };
+
+            flow_session_store_write()
+                .await
+                .insert(session_id, (plan, session));
+
+            Some(session_id.to_string())
+        } else {
+            None
         };
-
-        flow_session_store_write()
-            .await
-            .insert(session_id, (plan, session));
-
-        Some(session_id.to_string())
-    } else {
-        None
-    };
 
     Ok(Json(RegisterResponse {
         status: "success",
