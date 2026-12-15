@@ -405,7 +405,7 @@ pub async fn submit_upstream_link_action(
         }
 
         (None, None, UpstreamLinkAction::Register(action)) => {
-            if site_config.self_registration == Some(false) {
+            if site_config.invite_only || site_config.self_registration == Some(false) {
                 return Err(UpstreamLinkWorkflowError::RegistrationDisabled.into());
             }
             let provider = repo
@@ -555,7 +555,7 @@ async fn load_upstream_registration_screen(
 
     // A conflict may have resolved to an existing identity above. Only the
     // remaining paths create a new identity (automatic or confirmed).
-    if site_config.self_registration == Some(false) {
+    if site_config.invite_only || site_config.self_registration == Some(false) {
         return Err(UpstreamLinkWorkflowError::RegistrationDisabled);
     }
     if provider.claims_imports.skip_confirmation {

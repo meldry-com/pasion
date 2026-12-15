@@ -36,6 +36,9 @@ pub enum RegistrationMode {
     Open,
     /// Block all self-service account creation.
     Closed,
+    /// Require an invitation for password signup and block other signup paths.
+    #[serde(rename = "invite_only")]
+    InviteOnly,
 }
 
 /// Knobs for user-facing account management features
@@ -153,6 +156,12 @@ fn registration_mode_compatibility() {
     let closed = parse(r#"{"registration_mode":"closed"}"#).unwrap();
     assert!(!closed.is_default());
     assert_eq!(closed.registration_mode, Some(RegistrationMode::Closed));
+    assert_eq!(
+        parse(r#"{"registration_mode":"invite_only"}"#)
+            .unwrap()
+            .registration_mode,
+        Some(RegistrationMode::InviteOnly)
+    );
     assert!(parse(r#"{"registration_mode":"typo"}"#).is_err());
 }
 

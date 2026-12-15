@@ -415,14 +415,18 @@ pub fn site_config_from_config(
         password_login_enabled: password_config.enabled(),
         self_registration: account_config
             .registration_mode
-            .map(|mode| mode == pasion_config::RegistrationMode::Open),
+            .map(|mode| mode != pasion_config::RegistrationMode::Closed),
+        invite_only: account_config.registration_mode
+            == Some(pasion_config::RegistrationMode::InviteOnly),
         password_registration_enabled: account_config.registration_mode
             != Some(pasion_config::RegistrationMode::Closed)
             && password_config.enabled()
             && account_config.password_registration_enabled,
         password_registration_contact_required: account_config
             .password_registration_contact_required,
-        registration_token_required: account_config.registration_token_required,
+        registration_token_required: account_config.registration_token_required
+            || account_config.registration_mode
+                == Some(pasion_config::RegistrationMode::InviteOnly),
         bootstrap_admin_token: account_config.bootstrap_admin_token.clone(),
         email_change_allowed: account_config.email_change_allowed,
         displayname_change_allowed: account_config.displayname_change_allowed,
@@ -671,10 +675,12 @@ mod tests {
 
     #[test]
     fn registration_mode_never_enables_a_disabled_password_channel() {
-        use pasion_config::RegistrationMode::{Closed, Open};
+        use pasion_config::RegistrationMode::{Closed, InviteOnly, Open};
         for (mode, enabled, expected) in [
             (None, true, true),
             (Some(Closed), true, false),
+            (Some(InviteOnly), true, true),
+            (Some(InviteOnly), false, false),
             (Some(Open), false, false),
             (Some(Open), true, true),
         ] {
@@ -694,6 +700,8 @@ mod tests {
             )
             .unwrap();
             assert_eq!(site.password_registration_enabled, expected);
+            assert_eq!(site.registration_token_required, mode == Some(InviteOnly));
+            assert_eq!(site.invite_only, mode == Some(InviteOnly));
             assert!(site.password_login_enabled);
         }
     }

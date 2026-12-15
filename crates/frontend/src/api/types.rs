@@ -621,6 +621,8 @@ pub struct UpstreamProvider {
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 pub struct ProvidersResponse {
+    #[serde(default)]
+    pub registration_token_required: bool,
     pub registration_mode: Option<String>,
     pub providers: Vec<UpstreamProvider>,
     pub password_login_enabled: bool,

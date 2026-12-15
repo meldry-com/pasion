@@ -272,14 +272,7 @@ impl UserRegistrationTokenRepository for PgUserRegistrationTokenRepository<'_> {
         Ok(Some(res.try_into()?))
     }
 
-    #[tracing::instrument(
-        name = "db.user_registration_token.find_by_token",
-        skip_all,
-        fields(
-            token = %token,
-        ),
-        err,
-    )]
+    #[tracing::instrument(name = "db.user_registration_token.find_by_token", skip_all, err)]
     async fn find_by_token(
         &mut self,
         token: &str,
@@ -298,14 +291,7 @@ impl UserRegistrationTokenRepository for PgUserRegistrationTokenRepository<'_> {
         Ok(Some(res.try_into()?))
     }
 
-    #[tracing::instrument(
-        name = "db.user_registration_token.add",
-        skip_all,
-        fields(
-            user_registration_token.token = %token,
-        ),
-        err,
-    )]
+    #[tracing::instrument(name = "db.user_registration_token.add", skip_all, err)]
     async fn add(
         &mut self,
         rng: &mut (dyn RngCore + Send),

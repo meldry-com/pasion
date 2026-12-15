@@ -3732,6 +3732,11 @@
           "description": "Block all self-service account creation.",
           "type": "string",
           "const": "closed"
+        },
+        {
+          "description": "Require an invitation for password signup and block other signup paths.",
+          "type": "string",
+          "const": "invite_only"
         }
       ]
     },

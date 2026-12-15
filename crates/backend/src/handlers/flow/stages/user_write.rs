@@ -29,7 +29,7 @@ pub async fn execute(
     _display_name: Option<&str>,
     context: &mut serde_json::Value,
 ) -> Result<StageOutcome, StageExecutionError> {
-    if site.self_registration == Some(false) {
+    if site.invite_only || site.self_registration == Some(false) {
         return Err(StageExecutionError::RegistrationDisabled);
     }
     if username.is_empty() {

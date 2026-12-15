@@ -393,7 +393,11 @@ fn check_signup_flow(plan: &FlowPlan, depot: &Depot) -> Result<(), RouteError> {
             pasion_data::flow::StageKind::UserWrite { .. }
         )
     }) {
-        super::register::ensure_registration_open(&super::DepotExt::site_config(depot)?)?;
+        let site = super::DepotExt::site_config(depot)?;
+        super::register::ensure_registration_open(&site)?;
+        if site.invite_only {
+            return Err(RouteError::RegistrationDisabled);
+        }
     }
     Ok(())
 }
