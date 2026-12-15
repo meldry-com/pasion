@@ -177,6 +177,107 @@ async fn test_add_user() {
 }
 
 #[tokio::test]
+async fn test_link_existing_matrix_user() {
+    setup();
+    let pool = pasion_data::test_utils::setup_test_pool().await;
+    let mut config = crate::handlers::test_utils::test_site_config();
+    config.password_registration_enabled = false;
+    config.self_registration = Some(false);
+    let mut state = TestState::from_pool_with_site_config(pool, config)
+        .await
+        .unwrap();
+    let token = state.token_with_scope("urn:pasion:admin").await;
+    let anonymous = Request::post("/api/admin/v1/users/link-existing")
+        .json(serde_json::json!({"username":"louise"}));
+    state
+        .request(anonymous)
+        .await
+        .assert_status(StatusCode::BAD_REQUEST);
+    let link = |name: &str| {
+        Request::post("/api/admin/v1/users/link-existing")
+            .bearer(&token)
+            .json(serde_json::json!({"username": name}))
+    };
+    state
+        .request(link("louise"))
+        .await
+        .assert_status(StatusCode::NOT_FOUND);
+    assert!(
+        state
+            .homeserver_admin
+            .is_localpart_available("louise")
+            .await
+            .unwrap()
+    );
+    for name in ["louise", "inactive"] {
+        state
+            .homeserver_admin
+            .provision_user(&ProvisionRequest::new(name, name).set_displayname("Original".into()))
+            .await
+            .unwrap();
+    }
+    state
+        .homeserver_admin
+        .delete_user("inactive", false)
+        .await
+        .unwrap();
+    state
+        .request(link("inactive"))
+        .await
+        .assert_status(StatusCode::CONFLICT);
+    state
+        .request(link("@louise:example.org"))
+        .await
+        .assert_status(StatusCode::BAD_REQUEST);
+    let bypass = Request::post("/api/admin/v1/users/link-existing")
+        .bearer(&token)
+        .json(serde_json::json!({"username":"louise","skip_homeserver_check":true}));
+    state
+        .request(bypass)
+        .await
+        .assert_status(StatusCode::BAD_REQUEST);
+    let create = Request::post("/api/admin/v1/users")
+        .bearer(&token)
+        .json(serde_json::json!({"username":"louise"}));
+    state
+        .request(create)
+        .await
+        .assert_status(StatusCode::CONFLICT);
+    let response = state.request(link("louise")).await;
+    response.assert_status(StatusCode::CREATED);
+    let body: serde_json::Value = response.json();
+    assert_eq!(body["data"]["attributes"]["username"], "louise");
+    state
+        .request(link("louise"))
+        .await
+        .assert_status(StatusCode::CONFLICT);
+    let id = body["data"]["id"].as_str().unwrap();
+    let password = Request::post(format!("/api/admin/v1/users/{id}/set-password"))
+        .bearer(&token)
+        .json(serde_json::json!({"password":"this is a good enough password"}));
+    state
+        .request(password)
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
+    let login = Request::post("/api/v1/auth/login").json(serde_json::json!({
+        "username": "louise", "password": "this is a good enough password"
+    }));
+    let signed_in = state.request(login).await;
+    signed_in.assert_status(StatusCode::OK);
+    let result: serde_json::Value = signed_in.json();
+    assert_eq!(result["status"], "success");
+    assert_eq!(
+        result["viewer"]["id"],
+        crate::handlers::account::NodeType::User.serialize(id.parse().unwrap())
+    );
+    assert_eq!(result["viewer"]["mxid"], "@louise:example.com");
+    let original = state.homeserver_admin.query_user("louise").await.unwrap();
+    assert_eq!(original.displayname.as_deref(), Some("Original"));
+    let mut repo = state.repository().await.unwrap();
+    assert!(!repo.user().exists("inactive").await.unwrap());
+}
+
+#[tokio::test]
 async fn test_add_user_invalid_username() {
     setup();
     let pool = pasion_data::test_utils::setup_test_pool().await;

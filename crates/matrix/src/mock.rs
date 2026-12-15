@@ -44,7 +44,7 @@ impl ServerState {
     fn account(&self, mxid: &str) -> Result<&UserRecord, anyhow::Error> {
         self.accounts
             .get(mxid)
-            .with_context(|| format!("No account found for {mxid}"))
+            .ok_or_else(|| crate::MatrixUserNotFound.into())
     }
 }
 
@@ -109,6 +109,7 @@ impl crate::HomeserverAdmin for HomeserverAdmin {
             displayname: record.displayname.clone(),
             avatar_url: record.avatar_url.clone(),
             deactivated: record.is_deactivated,
+            can_link_account: !record.is_deactivated,
         })
     }
 

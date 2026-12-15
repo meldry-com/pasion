@@ -28,7 +28,7 @@ mod update;
 mod tests;
 
 pub use self::{
-    create::{add_user, batch_invite},
+    create::{add_user, batch_invite, link_existing},
     read::{get_by_username, get_user, list_users},
     security::{reset_password, risk_action, set_password},
     update::update_user,

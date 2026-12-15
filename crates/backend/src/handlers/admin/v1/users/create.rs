@@ -46,6 +46,23 @@ pub struct AddRequest {
 #[endpoint]
 #[tracing::instrument(name = "handler.admin.v1.users.add", skip_all)]
 pub async fn add_user(req: &mut Request, depot: &Depot) -> CreatedJsonResult<SingleResponse<User>> {
+    create_account(req, depot, false).await
+}
+
+/// Attach a Pasion login to a verified Matrix account without provisioning it.
+#[endpoint]
+pub async fn link_existing(
+    req: &mut Request,
+    depot: &Depot,
+) -> CreatedJsonResult<SingleResponse<User>> {
+    create_account(req, depot, true).await
+}
+
+async fn create_account(
+    req: &mut Request,
+    depot: &Depot,
+    is_link: bool,
+) -> CreatedJsonResult<SingleResponse<User>> {
     let call_context = extract_call_context(req, depot).await?;
     let crate::handlers::admin::call_context::CallContext {
         mut repo,
@@ -69,27 +86,52 @@ pub async fn add_user(req: &mut Request, depot: &Depot) -> CreatedJsonResult<Sin
         return Err(AppError::bad_request("Username is not valid"));
     }
 
-    // Ask the homeserver if the username is available
-    let homeserver_available = homeserver
-        .is_localpart_available(&params.username)
-        .await
-        .map_err(|error| AppError::internal(std::io::Error::other(error.to_string())))?;
-
-    if !homeserver_available {
-        if !params.skip_homeserver_check {
-            return Err(AppError::conflict("Username is reserved by the homeserver"));
+    if is_link {
+        if params.skip_homeserver_check {
+            return Err(AppError::bad_request(
+                "Linking requires homeserver verification",
+            ));
         }
+        let target = homeserver
+            .query_user(&params.username)
+            .await
+            .map_err(|error| {
+                if error.is::<pasion_matrix::MatrixUserNotFound>() {
+                    AppError::not_found("Matrix user not found")
+                } else {
+                    AppError::internal(std::io::Error::other(error.to_string()))
+                }
+            })?;
+        if !target.can_link_account {
+            return Err(AppError::conflict(
+                "Palpo did not authorize linking this Matrix user. Check the account status and Palpo version.",
+            ));
+        }
+    } else {
+        // Ask the homeserver if the username is available
+        let homeserver_available = homeserver
+            .is_localpart_available(&params.username)
+            .await
+            .map_err(|error| AppError::internal(std::io::Error::other(error.to_string())))?;
 
-        // If we skipped the check, we still want to shout about it
-        warn!("Skipped homeserver check for username {}", params.username);
+        if !homeserver_available {
+            if !params.skip_homeserver_check {
+                return Err(AppError::conflict("Username is reserved by the homeserver"));
+            }
+
+            // If we skipped the check, we still want to shout about it
+            warn!("Skipped homeserver check for username {}", params.username);
+        }
     }
 
     let user = repo.user().add(&mut rng, &clock, params.username).await?;
 
-    homeserver
-        .provision_user(&ProvisionRequest::new(&user.username, &user.sub))
-        .await
-        .map_err(|error| AppError::internal(std::io::Error::other(error.to_string())))?;
+    if !is_link {
+        homeserver
+            .provision_user(&ProvisionRequest::new(&user.username, &user.sub))
+            .await
+            .map_err(|error| AppError::internal(std::io::Error::other(error.to_string())))?;
+    }
 
     crate::handlers::admin::audit_helper::record_admin_operation(
         &mut repo,
@@ -99,7 +141,7 @@ pub async fn add_user(req: &mut Request, depot: &Depot) -> CreatedJsonResult<Sin
         AdminOperation::UserCreated,
         "user",
         Some(user.id),
-        serde_json::json!({ "username": user.username }),
+        serde_json::json!({ "username": user.username, "linked_existing": is_link }),
     )
     .await?;
 

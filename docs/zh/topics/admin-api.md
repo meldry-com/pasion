@@ -2,6 +2,14 @@
 
 Pasion 提供了 RESTful 管理 API，用于管理用户、会话和 OAuth 2.0 客户端。
 
+## 私有社区账户
+
+公开注册可以保持关闭。新增成员时，在 Padmin 的 **Pasion → 本地账户 → 创建账户** 中创建用户，Pasion 会在 Palpo 上同步创建 Matrix 用户。
+
+如果 Matrix 用户已存在，请先核实成员身份和所属服务器，再选择 **关联已有 Matrix 用户**，只输入本地用户名（如 `louise`）并确认。需要密码登录时，请在关联后的账户详情页设置密码。关联不会复制 Palpo 密码，也不会修改 Matrix 用户资料。
+
+对应的管理接口为 `POST /api/admin/v1/users/link-existing`，JSON 请求体为 `{"username":"louise"}`。成功时返回新建的 Pasion 账户（201）。Matrix 用户不存在时返回 404，已有 Pasion 账户或不符合关联条件时返回 409。仅可关联正常使用的本地普通成员，排除管理员、访客、应用服务用户以及锁定、暂停或停用的账户。请先升级 Palpo，再升级 Pasion 和 Padmin，旧版 Palpo 无法确认关联资格。
+
 ## API 文档
 
 完整的 API 文档以 OpenAPI 规范提供，可在 [API 参考](../api/index.html) 中查看。

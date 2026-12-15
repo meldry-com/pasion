@@ -359,6 +359,7 @@ impl TestState {
             )
             // REST API
             .push(Router::with_path("/api/v1/bootstrap-admin-status/initialize").post(crate::handlers::account::bootstrap_admin_status::initialize))
+            .push(Router::with_path("/api/v1/auth/login").post(crate::handlers::account::auth::login))
             .push(Router::with_path("/api/v1/auth/register")
                 .post(crate::handlers::account::register::post_register)
                 .push(Router::with_path("{id}/display-name").post(crate::handlers::account::register::post_display_name))
@@ -478,6 +479,7 @@ impl TestState {
                         Router::with_path("users")
                             .get(users::list_users)
                             .post(users::add_user)
+                            .push(Router::with_path("link-existing").post(users::link_existing))
                             .push(
                                 Router::with_path("by-username/{username}")
                                     .get(users::get_by_username),

@@ -3,6 +3,14 @@
 Pasion provides a REST-like API for administrators to manage the service.
 This API is intended to build tools on top of Pasion, and is only available to administrators.
 
+## Private community accounts
+
+Keep public registration disabled. For new members, use **Pasion → Local Accounts → Create account** in Padmin. Pasion provisions the Matrix user on Palpo.
+
+For an existing Matrix user, verify the member’s identity and server first. Choose **Link existing Matrix user**, enter only the local username (for example, `louise`), and confirm. Set a password on the resulting account page if the member uses password sign-in. Linking does not copy a Palpo password or change the Matrix profile.
+
+The equivalent admin request is `POST /api/admin/v1/users/link-existing` with JSON body `{"username":"louise"}`. A successful request returns the new Pasion account (201). A missing Matrix user returns 404. An existing Pasion account or an ineligible target returns 409. Only active, unlocked, non-admin local members outside guest and application service accounts are eligible. Upgrade Palpo before Pasion and Padmin. Older Palpo versions cannot confirm eligibility.
+
 ## Enabling the API
 
 The API isn't exposed by default, and must be added to either a public or a private HTTP listener.
