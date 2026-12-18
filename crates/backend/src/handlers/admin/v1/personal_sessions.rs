@@ -287,7 +287,7 @@ impl std::fmt::Display for FilterParams {
             write!(
                 f,
                 "{delim}filter[expires_before]={}",
-                ts.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
+                ts.strftime("%Y-%m-%dT%H:%M:%SZ")
             )?;
             delim = '&';
         }
@@ -295,7 +295,7 @@ impl std::fmt::Display for FilterParams {
             write!(
                 f,
                 "{delim}filter[expires_after]={}",
-                ts.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
+                ts.strftime("%Y-%m-%dT%H:%M:%SZ")
             )?;
             delim = '&';
         }

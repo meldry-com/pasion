@@ -528,11 +528,20 @@ impl<'a, T> From<&'a T> for Contains<'a, T> {
 // ---------------------------------------------------------------------------
 
 /// A UTC timestamp that serializes as a UNIX epoch integer (seconds).
-#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(transparent)]
 pub struct Timestamp(
-    #[serde(with = "jiff::fmt::serde::timestamp::second::required")] jiff::Timestamp,
+    #[serde(deserialize_with = "jiff::fmt::serde::timestamp::second::required::deserialize")]
+    jiff::Timestamp,
 );
+
+impl Serialize for Timestamp {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // NumericDate uses the containing second. Jiff truncates toward zero.
+        let seconds = self.as_second() - i64::from(self.subsec_nanosecond() < 0);
+        serializer.serialize_i64(seconds)
+    }
+}
 
 impl Deref for Timestamp {
     type Target = jiff::Timestamp;
