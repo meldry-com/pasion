@@ -386,11 +386,16 @@ impl Object for TranslateHandle {
                 // would require storing the user's preferred TZ and is not
                 // yet modelled.
                 let parsed_date = parsed_date.to_zoned_datetime(jiff::tz::TimeZone::UTC);
+                let invalid_time =
+                    |_| Error::new(ErrorKind::InvalidOperation, "Failed to convert time");
                 let time_of_day = pasion_i18n::icu_datetime::input::Time::try_new(
-                    parsed_date.hour() as u8,
-                    parsed_date.minute() as u8,
-                    parsed_date.second() as u8,
-                    parsed_date.subsec_nanosecond() as u32,
+                    parsed_date.hour().try_into().map_err(invalid_time)?,
+                    parsed_date.minute().try_into().map_err(invalid_time)?,
+                    parsed_date.second().try_into().map_err(invalid_time)?,
+                    parsed_date
+                        .subsec_nanosecond()
+                        .try_into()
+                        .map_err(invalid_time)?,
                 )
                 .map_err(|_| Error::new(ErrorKind::InvalidOperation, "Failed to convert time"))?;
 

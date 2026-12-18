@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from clippy_gate import comparison_base, diagnostics, lint
+from clippy_gate import comparison_base, diagnostics, lint, lint_baseline
 
 
 def warning(line=1, source="unsafe { call() }", target="lib"):
@@ -24,6 +24,36 @@ def warning(line=1, source="unsafe { call() }", target="lib"):
 
 
 class DiagnosticGateTests(unittest.TestCase):
+    def test_broken_baseline_uses_first_buildable_parent(self):
+        failure = subprocess.CalledProcessError(101, ["cargo", "clippy"])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "base.jsonl"
+            output.write_text(json.dumps({
+                "reason": "compiler-message",
+                "message": {"level": "error", "code": {"code": "E0432"}},
+            }), encoding="utf-8")
+            expected = diagnostics([warning()])
+            with (patch("clippy_gate.lint", side_effect=[failure, failure, expected]),
+                  patch("clippy_gate.subprocess.check_output", side_effect=["parent", "older"]),
+                  patch("clippy_gate.subprocess.run") as run):
+                self.assertEqual(lint_baseline(root, output), expected)
+                self.assertEqual([call.args[0] for call in run.call_args_list], [
+                    ["git", "checkout", "--detach", "parent"],
+                    ["git", "checkout", "--detach", "older"],
+                ])
+
+    def test_baseline_does_not_retry_unrelated_cargo_failures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "base.jsonl"
+            output.write_text(warning(), encoding="utf-8")
+            failure = subprocess.CalledProcessError(101, ["cargo", "clippy"])
+            with patch("clippy_gate.lint", side_effect=failure) as check:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    lint_baseline(root, output)
+                check.assert_called_once()
+
     def test_merge_preview_uses_current_base_instead_of_stale_event(self):
         with patch("clippy_gate.subprocess.check_output", return_value="preview current-main pr-head\n"):
             self.assertEqual(comparison_base(Path("."), "old-main", "pr-head"), "current-main")

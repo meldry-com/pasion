@@ -1,7 +1,9 @@
+use std::time::SystemTime;
+
 use diesel::{sql_query, sql_types::Bool};
 use diesel_async::RunQueryDsl;
 use isochron::CronSchedule as Schedule;
-use jiff::SignedDuration;
+use jiff::{SignedDuration, Timestamp};
 use pasion_data::{
     DatabaseError, PgRepository, RepositoryAccess, advisory_lock::advisory_lock_key,
     queue::InsertableJob,
@@ -26,6 +28,15 @@ pub(super) struct ScheduleDefinition {
 }
 
 impl ScheduleDefinition {
+    // Preserve the injected clock across isochron's UTC timestamp boundary.
+    fn next_tick(&self, now: Timestamp) -> Result<Option<Timestamp>, jiff::Error> {
+        let now = SystemTime::try_from(now)?;
+        self.expression
+            .next_after(now.into())
+            .map(|tick| Timestamp::from_nanosecond(tick.unix_timestamp_nanos()))
+            .transpose()
+    }
+
     pub(super) fn new<T: InsertableJob>(
         schedule_name: &'static str,
         expression: Schedule,
@@ -198,7 +209,7 @@ pub(super) async fn run_leader_duties(
             }
         }
 
-        let Some(next_tick) = schedule.expression.next_after(now) else {
+        let Some(next_tick) = schedule.next_tick(now)? else {
             continue;
         };
 
@@ -248,6 +259,13 @@ mod tests {
             queue_name: "queue",
             payload: serde_json::json!({}),
         }
+    }
+
+    #[test]
+    fn next_tick_uses_the_supplied_instant_across_midnight() {
+        let now = "2024-02-29T23:59:59.999Z".parse().unwrap();
+        let next = schedule("alpha").next_tick(now).unwrap();
+        assert_eq!(next, Some("2024-03-01T00:00:00Z".parse().unwrap()));
     }
 
     #[test]

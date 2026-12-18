@@ -70,6 +70,34 @@ def lint(root, output):
         return diagnostics(stream)
 
 
+def lint_baseline(checkout, output):
+    """Compare against the nearest buildable first parent during a build repair."""
+    # Bound retries so persistent failures cannot turn CI into a history scan.
+    for attempt in range(3):
+        try:
+            return lint(checkout, output)
+        except subprocess.CalledProcessError as exc:
+            if attempt == 2 or exc.returncode != 101:
+                raise
+            # Never retry infrastructure, dependency resolution or linker errors.
+            with output.open(encoding="utf-8") as stream:
+                if not any(is_compiler_error(json.loads(line)) for line in stream):
+                    raise
+            parent = subprocess.check_output(
+                ["git", "rev-parse", "--verify", "HEAD^1"], cwd=checkout, text=True
+            ).strip()
+            print(f"Baseline failed to compile, checking first parent {parent}", flush=True)
+            subprocess.run(["git", "checkout", "--detach", parent], cwd=checkout, check=True)
+
+
+def is_compiler_error(record):
+    message = record.get("message") or {}
+    if record.get("reason") != "compiler-message" or message.get("level") != "error":
+        return False
+    code = (message.get("code") or {}).get("code") or ""
+    return code.startswith("E") and code[1:].isdigit()
+
+
 def comparison_base(root, requested, pr_head):
     if pr_head:
         parents = subprocess.check_output(
@@ -101,7 +129,7 @@ def main():
         subprocess.run(["git", "worktree", "add", "--detach", str(checkout), base],
                        cwd=root, check=True)
         try:
-            old = lint(checkout, scratch / "base.jsonl")
+            old = lint_baseline(checkout, scratch / "base.jsonl")
             new = lint(root, scratch / "head.jsonl")
         finally:
             # Only remove the detached checkout created in this temporary dir.

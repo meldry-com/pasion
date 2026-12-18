@@ -1,4 +1,4 @@
-use std::{jiff::SignedDuration, process::ExitCode};
+use std::{process::ExitCode, time::Duration};
 
 use anyhow::Context;
 use clap::Parser;
