@@ -20,6 +20,9 @@ pub enum QueueRunnerError {
     #[error("Invalid schedule expression")]
     InvalidSchedule(#[from] isochron::CronError),
 
+    #[error("Schedule timestamp is out of range")]
+    ScheduleTime(#[from] jiff::Error),
+
     #[error("Worker is not the leader")]
     NotLeader,
 }
