@@ -2889,7 +2889,7 @@ checksum = "79c3c892f121fff406e5dd6b28c1b30096b95111c30701a899d4f2b18da6d1bd"
 dependencies = [
  "displaydoc",
  "smallvec",
- "writeable 0.6.3",
+ "writeable 0.6.4",
 ]
 
 [[package]]
@@ -3652,7 +3652,7 @@ dependencies = [
  "icu_properties",
  "icu_provider",
  "potential_utf",
- "writeable 0.6.3",
+ "writeable 0.6.4",
  "zerovec",
 ]
 
@@ -3696,7 +3696,7 @@ dependencies = [
  "icu_time",
  "potential_utf",
  "tinystr 0.8.3",
- "writeable 0.6.3",
+ "writeable 0.6.4",
  "zerovec",
 ]
 
@@ -3720,7 +3720,7 @@ dependencies = [
  "icu_pattern",
  "icu_plurals",
  "icu_provider",
- "writeable 0.6.3",
+ "writeable 0.6.4",
  "zerovec",
 ]
 
@@ -3758,7 +3758,7 @@ dependencies = [
  "potential_utf",
  "smallvec",
  "tinystr 0.8.3",
- "writeable 0.6.3",
+ "writeable 0.6.4",
  "zerotrie",
  "zerovec",
 ]
@@ -3779,7 +3779,7 @@ dependencies = [
  "icu_locale",
  "icu_provider",
  "regex-automata",
- "writeable 0.6.3",
+ "writeable 0.6.4",
  "zerovec",
 ]
 
@@ -3814,7 +3814,7 @@ dependencies = [
  "litemap 0.8.2",
  "serde",
  "tinystr 0.8.3",
- "writeable 0.6.3",
+ "writeable 0.6.4",
  "zerovec",
 ]
 
@@ -3868,7 +3868,7 @@ dependencies = [
  "displaydoc",
  "either",
  "serde",
- "writeable 0.6.3",
+ "writeable 0.6.4",
  "yoke",
  "zerovec",
 ]
@@ -3923,7 +3923,7 @@ dependencies = [
  "icu_locale_core",
  "serde",
  "stable_deref_trait",
- "writeable 0.6.3",
+ "writeable 0.6.4",
  "yoke",
  "zerofrom",
  "zerotrie",
@@ -6040,7 +6040,7 @@ dependencies = [
  "intl-memoizer",
  "thiserror 2.0.21",
  "unic-langid",
- "writeable 0.6.3",
+ "writeable 0.6.4",
 ]
 
 [[package]]
@@ -6606,7 +6606,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0103b1cef7ec0cf76490e969665504990193874ea05c85ff9bab8b911d0a0564"
 dependencies = [
  "serde_core",
- "writeable 0.6.3",
+ "writeable 0.6.4",
  "zerovec",
 ]
 
@@ -10197,9 +10197,9 @@ checksum = "1e9df38ee2d2c3c5948ea468a8406ff0db0b29ae1ffde1bcf20ef305bcc95c51"
 
 [[package]]
 name = "writeable"
-version = "0.6.3"
+version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1ffae5123b2d3fc086436f8834ae3ab053a283cfac8fe0a0b8eaae044768a4c4"
+checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 dependencies = [
  "either",
 ]
