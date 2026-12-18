@@ -14,6 +14,7 @@ mod tests {
         reason = "test constants are kept next to the scenarios that use them"
     )]
 
+    use jiff::SignedDuration;
     use oauth2_types::scope::{OPENID, PROFILE, Scope};
     use pasion_data::{
         Clock, Pagination, RepositoryAccess as _, RepositoryFactory as _,
@@ -26,7 +27,6 @@ mod tests {
     };
     use rand_chacha::ChaChaRng;
     use rand_core::SeedableRng;
-    use time::Duration as SignedDuration;
 
     use crate::PgRepositoryFactory;
 
@@ -222,7 +222,7 @@ mod tests {
                 &clock,
                 &session1,
                 "mpt_hiss",
-                Some(SignedDuration::hours(24 * 42)),
+                Some(SignedDuration::from_hours(24 * 42)),
             )
             .await
             .unwrap();
@@ -336,7 +336,7 @@ mod tests {
                 &clock,
                 &session,
                 FIRST_TOKEN,
-                Some(SignedDuration::minutes(1)),
+                Some(SignedDuration::from_mins(1)),
             )
             .await
             .unwrap();
@@ -358,7 +358,7 @@ mod tests {
                         &clock,
                         &session,
                         FIRST_TOKEN,
-                        Some(SignedDuration::minutes(1)),
+                        Some(SignedDuration::from_mins(1)),
                     )
                     .await
                     .is_err()
@@ -395,7 +395,7 @@ mod tests {
         // Token is currently valid
         assert!(token.is_valid(clock.now()));
 
-        clock.advance(SignedDuration::minutes(1));
+        clock.advance(SignedDuration::from_mins(1));
         // Token should have expired
         assert!(!token.is_valid(clock.now()));
 

@@ -5,6 +5,7 @@
 use std::str::FromStr as _;
 
 use anyhow::Context;
+use jiff::SignedDuration;
 use oauth2_types::scope::{Scope, ScopeToken};
 use pasion_data::{
     TokenType,
@@ -16,7 +17,6 @@ use salvo::prelude::*;
 use salvo_oapi::endpoint;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use time::Duration as SignedDuration;
 use tracing::error;
 use ulid::Ulid;
 
@@ -136,7 +136,7 @@ pub async fn add_session(
             &new_session,
             &raw_token,
             body.expires_in
-                .map(|secs| SignedDuration::seconds(i64::from(secs))),
+                .map(|secs| SignedDuration::from_secs(i64::from(secs))),
         )
         .await?;
 
@@ -244,15 +244,15 @@ pub struct FilterParams {
 
     /// Upper bound on the access-token expiry timestamp
     #[serde(rename = "filter[expires_before]")]
-    #[serde(with = "time::serde::rfc3339::option", default)]
+    #[serde(default)]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    expires_before: Option<time::OffsetDateTime>,
+    expires_before: Option<jiff::Timestamp>,
 
     /// Lower bound on the access-token expiry timestamp
     #[serde(rename = "filter[expires_after]")]
-    #[serde(with = "time::serde::rfc3339::option", default)]
+    #[serde(default)]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    expires_after: Option<time::OffsetDateTime>,
+    expires_after: Option<jiff::Timestamp>,
 
     /// Whether the access token carries an expiry at all
     #[serde(rename = "filter[expires]")]
@@ -287,10 +287,7 @@ impl std::fmt::Display for FilterParams {
             write!(
                 f,
                 "{delim}filter[expires_before]={}",
-                ts.format(time::macros::format_description!(
-                    "[year]-[month]-[day]T[hour]:[minute]:[second]Z"
-                ))
-                .expect("valid timestamp format")
+                ts.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
             )?;
             delim = '&';
         }
@@ -298,10 +295,7 @@ impl std::fmt::Display for FilterParams {
             write!(
                 f,
                 "{delim}filter[expires_after]={}",
-                ts.format(time::macros::format_description!(
-                    "[year]-[month]-[day]T[hour]:[minute]:[second]Z"
-                ))
-                .expect("valid timestamp format")
+                ts.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
             )?;
             delim = '&';
         }
@@ -522,7 +516,7 @@ pub async fn regenerate_session(
             &entry,
             &new_token_str,
             body.expires_in
-                .map(|secs| SignedDuration::seconds(i64::from(secs))),
+                .map(|secs| SignedDuration::from_secs(i64::from(secs))),
         )
         .await?;
 
@@ -604,10 +598,10 @@ mod tests {
 
     use hyper::{Request, StatusCode};
     use insta::assert_json_snapshot;
+    use jiff::SignedDuration;
     use oauth2_types::scope::{OPENID, Scope};
     use pasion_data::{Clock, personal::session::PersonalSessionOwner};
     use serde_json::{Value, json};
-    use time::Duration as SignedDuration;
     use ulid::Ulid;
 
     use crate::handlers::test_utils::{RequestBuilderExt, ResponseExt, TestState, setup};
@@ -896,12 +890,12 @@ mod tests {
                 &state.clock,
                 &sess_a,
                 "mpt_hiss",
-                Some(SignedDuration::hours(24 * 42)),
+                Some(SignedDuration::from_hours(24 * 42)),
             )
             .await
             .unwrap();
 
-        state.clock.advance(SignedDuration::hours(24));
+        state.clock.advance(SignedDuration::from_hours(24));
 
         let sess_b = repo
             .personal_session()
@@ -922,7 +916,7 @@ mod tests {
                 &state.clock,
                 &sess_b,
                 "mpt_scratch",
-                Some(SignedDuration::hours(24 * 21)),
+                Some(SignedDuration::from_hours(24 * 21)),
             )
             .await
             .unwrap();
@@ -931,7 +925,7 @@ mod tests {
             .await
             .unwrap();
 
-        state.clock.advance(SignedDuration::hours(24));
+        state.clock.advance(SignedDuration::from_hours(24));
 
         let sess_c = repo
             .personal_session()
@@ -952,7 +946,7 @@ mod tests {
                 &state.clock,
                 &sess_c,
                 "mpt_meow",
-                Some(SignedDuration::hours(24 * 14)),
+                Some(SignedDuration::from_hours(24 * 14)),
             )
             .await
             .unwrap();
@@ -1178,7 +1172,7 @@ mod tests {
 
         let sess_id = created_body["data"]["id"].as_str().unwrap();
 
-        state.clock.advance(SignedDuration::minutes(3));
+        state.clock.advance(SignedDuration::from_mins(3));
 
         let request = Request::post(format!(
             "/api/admin/v1/personal-sessions/{sess_id}/regenerate"
@@ -1339,9 +1333,7 @@ mod tests {
 
         assert_eq!(
             body["data"]["attributes"]["revoked_at"],
-            Clock::now(&state.clock)
-                .format(&time::format_description::well_known::Rfc3339)
-                .unwrap()
+            Clock::now(&state.clock).to_string()
         );
     }
 
@@ -1382,7 +1374,7 @@ mod tests {
 
         repo.save().await.unwrap();
 
-        state.clock.advance(SignedDuration::minutes(1));
+        state.clock.advance(SignedDuration::from_mins(1));
 
         let request = Request::post(format!(
             "/api/admin/v1/personal-sessions/{}/revoke",

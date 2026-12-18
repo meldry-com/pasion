@@ -2,8 +2,8 @@
 
 use std::{
     io::{self, Write},
+    jiff::SignedDuration,
     sync::atomic::{AtomicBool, Ordering},
-    time::Duration,
 };
 
 use opentelemetry_proto::{

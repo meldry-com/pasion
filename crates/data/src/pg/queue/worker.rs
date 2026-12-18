@@ -7,12 +7,12 @@ use diesel::{
     sql_types::{Timestamptz, Uuid as DieselUuid},
 };
 use diesel_async::RunQueryDsl;
+use jiff::{SignedDuration, Timestamp};
 use pasion_data::{
     Clock, new_id,
     queue::{QueueWorkerRepository, ShutdownWorker, Worker},
 };
 use rand_core::RngCore;
-use time::{Duration as SignedDuration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::{
@@ -41,9 +41,9 @@ impl<'c> PgQueueWorkerRepository<'c> {
 struct NewWorker {
     id: Uuid,
 
-    registered_at: OffsetDateTime,
+    registered_at: Timestamp,
 
-    last_seen_at: OffsetDateTime,
+    last_seen_at: Timestamp,
 }
 
 impl From<ShutdownWorkerRow> for ShutdownWorker {

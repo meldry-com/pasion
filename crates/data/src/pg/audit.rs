@@ -48,7 +48,7 @@ struct AdminOperationLogRow {
     ip_address: Option<IpNetwork>,
     user_agent: Option<String>,
 
-    created_at: time::OffsetDateTime,
+    created_at: jiff::Timestamp,
 }
 
 impl TryFrom<AdminOperationLogRow> for AdminOperationLog {
@@ -83,7 +83,7 @@ struct AccountSecurityEventRow {
     ip_address: Option<IpNetwork>,
     user_agent: Option<String>,
 
-    created_at: time::OffsetDateTime,
+    created_at: jiff::Timestamp,
 }
 
 impl TryFrom<AccountSecurityEventRow> for AccountSecurityEvent {
@@ -121,7 +121,7 @@ struct InsertableAdminOperationLog {
     details: serde_json::Value,
     ip_address: Option<IpNetwork>,
     user_agent: Option<String>,
-    created_at: time::OffsetDateTime,
+    created_at: jiff::Timestamp,
 }
 
 #[derive(Insertable)]
@@ -133,7 +133,7 @@ struct InsertableAccountSecurityEvent {
     metadata: serde_json::Value,
     ip_address: Option<IpNetwork>,
     user_agent: Option<String>,
-    created_at: time::OffsetDateTime,
+    created_at: jiff::Timestamp,
 }
 
 // ---------------------------------------------------------------------------

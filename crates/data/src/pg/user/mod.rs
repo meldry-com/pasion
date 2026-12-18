@@ -74,9 +74,9 @@ struct NewUser {
     id: Uuid,
     username: String,
 
-    created_at: time::OffsetDateTime,
+    created_at: jiff::Timestamp,
 
-    updated_at: time::OffsetDateTime,
+    updated_at: jiff::Timestamp,
 }
 
 #[async_trait]
@@ -334,11 +334,11 @@ impl UserRepository for PgUserRepository<'_> {
             return Ok(user);
         }
         user.locked_at = None;
-        user.updated_at = time::OffsetDateTime::now_utc();
+        user.updated_at = jiff::Timestamp::now();
 
         let rows_affected = diesel::update(users::table.find(Uuid::from(user.id)))
             .set((
-                users::locked_at.eq(None::<time::OffsetDateTime>),
+                users::locked_at.eq(None::<jiff::Timestamp>),
                 users::updated_at.eq(user.updated_at),
             ))
             .execute(self.conn)
@@ -384,11 +384,11 @@ impl UserRepository for PgUserRepository<'_> {
             return Ok(user);
         }
         user.deactivated_at = None;
-        user.updated_at = time::OffsetDateTime::now_utc();
+        user.updated_at = jiff::Timestamp::now();
 
         let rows_affected = diesel::update(users::table.find(Uuid::from(user.id)))
             .set((
-                users::deactivated_at.eq(None::<time::OffsetDateTime>),
+                users::deactivated_at.eq(None::<jiff::Timestamp>),
                 users::updated_at.eq(user.updated_at),
             ))
             .execute(self.conn)
@@ -414,7 +414,7 @@ impl UserRepository for PgUserRepository<'_> {
         can_request_admin: bool,
     ) -> Result<User, Self::Error> {
         user.can_request_admin = can_request_admin;
-        user.updated_at = time::OffsetDateTime::now_utc();
+        user.updated_at = jiff::Timestamp::now();
 
         let rows_affected = diesel::update(users::table.find(Uuid::from(user.id)))
             .set((

@@ -1,13 +1,13 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use pasion_data::{
     Clock, Page, Pagination, UserRegistrationToken, new_id,
     pagination::{Node, PaginationDirection},
     user::{UserRegistrationTokenFilter, UserRegistrationTokenRepository},
 };
 use rand_core::RngCore;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -39,13 +39,13 @@ struct UserRegistrationTokenRow {
     usage_limit: Option<i32>,
     times_used: i32,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    last_used_at: Option<OffsetDateTime>,
+    last_used_at: Option<Timestamp>,
 
-    expires_at: Option<OffsetDateTime>,
+    expires_at: Option<Timestamp>,
 
-    revoked_at: Option<OffsetDateTime>,
+    revoked_at: Option<Timestamp>,
 }
 
 impl Node<Ulid> for UserRegistrationTokenRow {
@@ -99,8 +99,8 @@ struct NewUserRegistrationToken {
     token: String,
     usage_limit: Option<i32>,
 
-    created_at: OffsetDateTime,
-    expires_at: Option<time::OffsetDateTime>,
+    created_at: Timestamp,
+    expires_at: Option<jiff::Timestamp>,
 }
 
 /// Apply [`UserRegistrationTokenFilter`] to a boxed query.
@@ -298,7 +298,7 @@ impl UserRegistrationTokenRepository for PgUserRegistrationTokenRepository<'_> {
         clock: &dyn Clock,
         token: String,
         usage_limit: Option<u32>,
-        expires_at: Option<OffsetDateTime>,
+        expires_at: Option<Timestamp>,
     ) -> Result<UserRegistrationToken, Self::Error> {
         let created_at = clock.now();
         let id = new_id(created_at, rng);
@@ -417,7 +417,7 @@ impl UserRegistrationTokenRepository for PgUserRegistrationTokenRepository<'_> {
     ) -> Result<UserRegistrationToken, Self::Error> {
         let rows_affected =
             diesel::update(user_registration_tokens::table.find(Uuid::from(token.id)))
-                .set(user_registration_tokens::revoked_at.eq(None::<OffsetDateTime>))
+                .set(user_registration_tokens::revoked_at.eq(None::<Timestamp>))
                 .execute(self.conn)
                 .await?;
 
@@ -439,7 +439,7 @@ impl UserRegistrationTokenRepository for PgUserRegistrationTokenRepository<'_> {
     async fn set_expiry(
         &mut self,
         mut token: UserRegistrationToken,
-        expires_at: Option<OffsetDateTime>,
+        expires_at: Option<Timestamp>,
     ) -> Result<UserRegistrationToken, Self::Error> {
         let rows_affected =
             diesel::update(user_registration_tokens::table.find(Uuid::from(token.id)))
@@ -495,13 +495,13 @@ struct TimesUsedRow {
 
 #[cfg(test)]
 mod tests {
+    use jiff::SignedDuration;
     use pasion_data::{
         Clock as _, Pagination, RepositoryAccess as _, RepositoryFactory as _, clock::MockClock,
         user::UserRegistrationTokenFilter,
     };
     use rand_chacha::ChaChaRng;
     use rand_core::SeedableRng;
-    use time::Duration as SignedDuration;
 
     use crate::PgRepositoryFactory;
 
@@ -643,7 +643,7 @@ mod tests {
         assert!(token.expires_at.is_none());
 
         // Set an expiration
-        let future_time = clock.now() + SignedDuration::hours(24 * 30);
+        let future_time = clock.now() + SignedDuration::from_hours(24 * 30);
         let updated_token = repo
             .user_registration_token()
             .set_expiry(token, Some(future_time))
@@ -748,7 +748,7 @@ mod tests {
             .unwrap();
 
         // 3. A token that is expired
-        let past_time = clock.now() - SignedDuration::hours(24);
+        let past_time = clock.now() - SignedDuration::from_hours(24);
         let token3 = repo
             .user_registration_token()
             .add(&mut rng, &clock, "token3".to_owned(), None, Some(past_time))

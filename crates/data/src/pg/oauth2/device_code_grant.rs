@@ -2,13 +2,13 @@ use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 use ipnetwork::IpNetwork;
+use jiff::Timestamp;
 use oauth2_types::scope::Scope;
 use pasion_data::{
     BrowserSession, Clock, DeviceCodeGrant, DeviceCodeGrantState, Session, new_id,
     oauth2::{OAuth2DeviceCodeGrantParams, OAuth2DeviceCodeGrantRepository},
 };
 use rand_core::RngCore;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -39,15 +39,15 @@ struct OAuth2DeviceGrantLookup {
     device_code: String,
     user_code: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    expires_at: OffsetDateTime,
+    expires_at: Timestamp,
 
-    fulfilled_at: Option<OffsetDateTime>,
+    fulfilled_at: Option<Timestamp>,
 
-    rejected_at: Option<OffsetDateTime>,
+    rejected_at: Option<Timestamp>,
 
-    exchanged_at: Option<OffsetDateTime>,
+    exchanged_at: Option<Timestamp>,
     user_session_id: Option<Uuid>,
     oauth2_session_id: Option<Uuid>,
     ip_address: Option<IpNetwork>,
@@ -149,9 +149,9 @@ struct NewDeviceCodeGrant {
     device_code: String,
     user_code: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    expires_at: OffsetDateTime,
+    expires_at: Timestamp,
     ip_address: Option<IpNetwork>,
     user_agent: Option<String>,
 }

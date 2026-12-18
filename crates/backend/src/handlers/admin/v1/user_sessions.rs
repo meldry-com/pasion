@@ -227,8 +227,8 @@ pub async fn list_sessions(
 mod tests {
     use hyper::{Request, StatusCode};
     use insta::assert_json_snapshot;
+    use jiff::SignedDuration;
     use pasion_data::Clock as _;
-    use time::Duration as SignedDuration;
 
     use crate::handlers::test_utils::{RequestBuilderExt, ResponseExt, TestState, setup};
 
@@ -302,11 +302,7 @@ mod tests {
         // The finished_at timestamp should be the same as the current time
         assert_eq!(
             body["data"]["attributes"]["finished_at"],
-            state
-                .clock
-                .now()
-                .format(&time::format_description::well_known::Rfc3339)
-                .unwrap()
+            state.clock.now().to_string()
         );
     }
 
@@ -341,7 +337,7 @@ mod tests {
         repo.save().await.unwrap();
 
         // Move the clock forward
-        state.clock.advance(SignedDuration::minutes(1));
+        state.clock.advance(SignedDuration::from_mins(1));
 
         let request = Request::post(format!("/api/admin/v1/user-sessions/{}/finish", session.id))
             .bearer(&token)
@@ -444,7 +440,7 @@ mod tests {
             .add(&mut rng, &state.clock, "alice".to_owned())
             .await
             .unwrap();
-        state.clock.advance(SignedDuration::minutes(1));
+        state.clock.advance(SignedDuration::from_mins(1));
 
         let bob = repo
             .user()
@@ -462,7 +458,7 @@ mod tests {
             .add(&mut rng, &state.clock, &bob, None)
             .await
             .unwrap();
-        state.clock.advance(SignedDuration::minutes(1));
+        state.clock.advance(SignedDuration::from_mins(1));
         repo.browser_session()
             .finish(&state.clock, session)
             .await

@@ -43,25 +43,23 @@ pub fn navigate_to_backend_url(url: &str) {
     reason = "relative browser display must compare with the viewer's current wall clock"
 )]
 pub fn format_last_active(datetime: &str) -> String {
-    if let Ok(dt) =
-        time::OffsetDateTime::parse(datetime, &time::format_description::well_known::Rfc3339)
-    {
-        let now = time::OffsetDateTime::now_utc();
+    if let Ok(dt) = datetime.parse::<jiff::Timestamp>() {
+        let now = jiff::Timestamp::now();
         let duration = now - dt;
 
-        if duration.whole_minutes() < 3 {
+        if duration.as_mins() < 3 {
             return "Active now".to_owned();
         }
-        if duration.whole_hours() < 1 {
-            let mins = duration.whole_minutes();
+        if duration.as_hours() < 1 {
+            let mins = duration.as_mins();
             return format!("{mins} minutes ago");
         }
-        if duration.whole_hours() < 24 {
-            let hours = duration.whole_hours();
+        if duration.as_hours() < 24 {
+            let hours = duration.as_hours();
             return format!("{hours} hours ago");
         }
-        if (duration.whole_days()) < 90 {
-            let days = duration.whole_days();
+        if (duration.as_hours() / 24) < 90 {
+            let days = duration.as_hours() / 24;
             return format!("{days} days ago");
         }
         return "Inactive for 90+ days".to_owned();
@@ -71,14 +69,8 @@ pub fn format_last_active(datetime: &str) -> String {
 
 /// Format a datetime string to a readable date.
 pub fn format_date(datetime: &str) -> String {
-    let Ok(timestamp) =
-        time::OffsetDateTime::parse(datetime, &time::format_description::well_known::Rfc3339)
-    else {
+    let Ok(timestamp) = datetime.parse::<jiff::Timestamp>() else {
         return datetime.to_owned();
     };
-    timestamp
-        .format(time::macros::format_description!(
-            "[month repr:short] [day], [year] [hour]:[minute]"
-        ))
-        .unwrap_or_else(|_| datetime.to_owned())
+    timestamp.strftime("%b %d, %Y %H:%M").to_string()
 }

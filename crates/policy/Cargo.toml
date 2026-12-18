@@ -14,7 +14,7 @@ workspace = true
 
 [features]
 default = []
-cedar = ["dep:cedar-policy", "dep:time"]
+cedar = ["dep:cedar-policy", "dep:jiff"]
 remote = ["dep:reqwest"]
 
 [dependencies]
@@ -33,7 +33,7 @@ oauth2-types.workspace = true
 
 # Cedar backend (optional)
 cedar-policy = { workspace = true, optional = true }
-time = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
 
 # Remote HTTP backend (optional)
 reqwest = { workspace = true, optional = true }

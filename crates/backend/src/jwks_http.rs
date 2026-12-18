@@ -1,7 +1,7 @@
 //! Network boundary for untrusted OAuth client JWKS locations.
 use std::{
+    jiff::SignedDuration,
     net::{IpAddr, SocketAddr},
-    time::Duration,
 };
 
 use anyhow::{bail, ensure};

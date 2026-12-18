@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use jiff::Timestamp;
 use pasion_data::{
     Clock, NotificationDelivery, NotificationDeliveryFailure, NotificationDestination,
     NotificationEventActor, NotificationEventKind, NotificationEventLog, NotificationPreference,
@@ -6,7 +7,6 @@ use pasion_data::{
 };
 use rand_core::RngCore;
 use serde_json::Value;
-use time::OffsetDateTime;
 use ulid::Ulid;
 
 use crate::repository_impl;
@@ -20,7 +20,7 @@ pub struct NewNotificationRequest {
     payload: Value,
     dedupe_key: Option<String>,
     correlation_key: Option<String>,
-    scheduled_at: Option<OffsetDateTime>,
+    scheduled_at: Option<Timestamp>,
 }
 
 impl NewNotificationRequest {
@@ -59,7 +59,7 @@ impl NewNotificationRequest {
 
     /// Schedule the request for later delivery.
     #[must_use]
-    pub fn scheduled_for(mut self, scheduled_at: OffsetDateTime) -> Self {
+    pub fn scheduled_for(mut self, scheduled_at: Timestamp) -> Self {
         self.scheduled_at = Some(scheduled_at);
         self
     }
@@ -102,7 +102,7 @@ impl NewNotificationRequest {
 
     /// The explicit scheduled time for this request, if any.
     #[must_use]
-    pub fn scheduled_at(&self) -> Option<OffsetDateTime> {
+    pub fn scheduled_at(&self) -> Option<Timestamp> {
         self.scheduled_at
     }
 }
@@ -301,7 +301,7 @@ pub trait NotificationRepository: Send + Sync {
         notification_delivery: NotificationDelivery,
         failure: NotificationDeliveryFailure,
         provider_message_id: Option<String>,
-        next_retry_at: Option<OffsetDateTime>,
+        next_retry_at: Option<Timestamp>,
     ) -> Result<NotificationDelivery, Self::Error>;
 
     /// Cancel a delivery so it is not attempted anymore.
@@ -400,7 +400,7 @@ repository_impl!(NotificationRepository:
         notification_delivery: NotificationDelivery,
         failure: NotificationDeliveryFailure,
         provider_message_id: Option<String>,
-        next_retry_at: Option<OffsetDateTime>,
+        next_retry_at: Option<Timestamp>,
     ) -> Result<NotificationDelivery, Self::Error>;
     async fn cancel_delivery(
         &mut self,

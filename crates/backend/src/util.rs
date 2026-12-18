@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::{jiff::SignedDuration, sync::Arc};
 
 use anyhow::Context;
 use diesel_async::{

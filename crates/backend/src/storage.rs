@@ -3,7 +3,7 @@
 //! Provides a global storage operator that supports local filesystem
 //! and S3-compatible object storage backends.
 
-use std::{sync::OnceLock, time::Duration};
+use std::{jiff::SignedDuration, sync::OnceLock};
 
 use opendal::{Operator, layers::LoggingLayer};
 use pasion_config::StorageConfig;

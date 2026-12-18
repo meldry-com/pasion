@@ -1,8 +1,8 @@
 #[cfg(unix)]
 use std::os::unix::net::UnixListener;
 use std::{
+    jiff::SignedDuration,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, ToSocketAddrs},
-    time::Duration,
 };
 
 use anyhow::Context;

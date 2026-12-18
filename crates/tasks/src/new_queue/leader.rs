@@ -1,11 +1,11 @@
 use diesel::{sql_query, sql_types::Bool};
 use diesel_async::RunQueryDsl;
 use isochron::CronSchedule as Schedule;
+use jiff::SignedDuration;
 use pasion_data::{
     DatabaseError, PgRepository, RepositoryAccess, advisory_lock::advisory_lock_key,
     queue::InsertableJob,
 };
-use time::Duration as SignedDuration;
 
 use super::{QueueRunnerError, shared::MAX_ATTEMPTS};
 use crate::State;
@@ -64,7 +64,7 @@ async fn recover_abandoned_jobs(
 ) -> Result<(), QueueRunnerError> {
     let dead_workers = repo
         .queue_worker()
-        .shutdown_dead_workers(clock, SignedDuration::minutes(2))
+        .shutdown_dead_workers(clock, SignedDuration::from_mins(2))
         .await?;
 
     match dead_workers.len() {
@@ -256,7 +256,7 @@ mod tests {
         let statuses = vec![
             ScheduleStatus {
                 schedule_name: "alpha".to_owned(),
-                last_scheduled_at: Some(time::OffsetDateTime::now_utc()),
+                last_scheduled_at: Some(jiff::Timestamp::now()),
                 last_scheduled_job_completed: Some(true),
             },
             ScheduleStatus {

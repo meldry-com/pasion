@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use pasion_data::{
     BrowserSession, Clock, Page, Pagination, UpstreamOAuthAuthorizationSession, User, UserEmail,
     UserEmailAuthentication, UserEmailAuthenticationCode, UserEmailPatch, UserRegistration, new_id,
@@ -8,7 +9,6 @@ use pasion_data::{
     user::{UserEmailFilter, UserEmailRepository},
 };
 use rand_core::RngCore;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -37,11 +37,11 @@ struct UserEmailLookup {
     user_id: Uuid,
     email: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    updated_at: OffsetDateTime,
+    updated_at: Timestamp,
 
-    confirmed_at: Option<OffsetDateTime>,
+    confirmed_at: Option<Timestamp>,
     is_primary: bool,
 }
 
@@ -73,9 +73,9 @@ struct UserEmailAuthenticationLookup {
     user_registration_id: Option<Uuid>,
     email: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    completed_at: Option<OffsetDateTime>,
+    completed_at: Option<Timestamp>,
 }
 
 impl From<UserEmailAuthenticationLookup> for UserEmailAuthentication {
@@ -98,9 +98,9 @@ struct UserEmailAuthenticationCodeLookup {
     user_email_authentication_id: Uuid,
     code: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    expires_at: OffsetDateTime,
+    expires_at: Timestamp,
 }
 
 impl From<UserEmailAuthenticationCodeLookup> for UserEmailAuthenticationCode {
@@ -123,10 +123,10 @@ struct NewUserEmail {
     user_id: Uuid,
     email: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    updated_at: OffsetDateTime,
-    confirmed_at: Option<time::OffsetDateTime>,
+    updated_at: Timestamp,
+    confirmed_at: Option<jiff::Timestamp>,
     is_primary: bool,
 }
 
@@ -139,7 +139,7 @@ struct NewUserEmailAuthentication {
     user_registration_id: Option<Uuid>,
     email: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 }
 
 /// Insertable row for creating a new user email authentication code
@@ -150,9 +150,9 @@ struct NewUserEmailAuthenticationCode {
     user_email_authentication_id: Uuid,
     code: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    expires_at: OffsetDateTime,
+    expires_at: Timestamp,
 }
 
 #[async_trait]
@@ -604,7 +604,7 @@ impl UserEmailRepository for PgUserEmailRepository<'_> {
         &mut self,
         rng: &mut (dyn RngCore + Send),
         clock: &dyn Clock,
-        duration: time::Duration,
+        duration: jiff::SignedDuration,
         user_email_authentication: &UserEmailAuthentication,
         code: String,
     ) -> Result<UserEmailAuthenticationCode, Self::Error> {

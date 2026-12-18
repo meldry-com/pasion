@@ -9,7 +9,7 @@ use std::sync::{
     atomic::{AtomicI64, Ordering},
 };
 
-use time::OffsetDateTime;
+use jiff::Timestamp;
 
 /// Format a UTC timestamp for text fields exposed by the account API and worker
 /// logs.
@@ -18,23 +18,20 @@ use time::OffsetDateTime;
 ///
 /// Panics if the timestamp cannot be formatted using the fixed UTC format.
 #[must_use]
-pub fn format_rfc3339(timestamp: OffsetDateTime) -> String {
-    let timestamp = timestamp.to_offset(time::UtcOffset::UTC);
-    let format = match timestamp.nanosecond() {
-        0 => {
-            time::macros::format_description!("[year]-[month]-[day]T[hour]:[minute]:[second]+00:00")
-        }
-        n if n % 1_000_000 == 0 => time::macros::format_description!(
-            "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]+00:00"
-        ),
-        n if n % 1_000 == 0 => time::macros::format_description!(
-            "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:6]+00:00"
-        ),
-        _ => time::macros::format_description!(
-            "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:9]+00:00"
-        ),
+pub fn format_rfc3339(timestamp: Timestamp) -> String {
+    let precision = match timestamp.subsec_nanosecond() {
+        0 => 0,
+        n if n % 1_000_000 == 0 => 3,
+        n if n % 1_000 == 0 => 6,
+        _ => 9,
     };
-    timestamp.format(format).expect("valid UTC timestamp")
+    format!(
+        "{:.*}+00:00",
+        precision,
+        timestamp
+            .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+            .datetime()
+    )
 }
 
 /// A source of "current" timestamps.
@@ -42,19 +39,19 @@ pub fn format_rfc3339(timestamp: OffsetDateTime) -> String {
 /// Implementors must be safe to share across threads.
 pub trait Clock: Send + Sync {
     /// Return the current instant as a UTC datetime.
-    fn now(&self) -> OffsetDateTime;
+    fn now(&self) -> Timestamp;
 }
 
 // Delegate through `Arc` so that cloned handles share the same clock.
 impl<C: Clock + Send + ?Sized> Clock for Arc<C> {
-    fn now(&self) -> OffsetDateTime {
+    fn now(&self) -> Timestamp {
         (**self).now()
     }
 }
 
 // Delegate through `Box` so that trait-object holders can call `now()`.
 impl<C: Clock + ?Sized> Clock for Box<C> {
-    fn now(&self) -> OffsetDateTime {
+    fn now(&self) -> Timestamp {
         (**self).now()
     }
 }
@@ -66,9 +63,9 @@ pub struct SystemClock {
 }
 
 impl Clock for SystemClock {
-    fn now(&self) -> OffsetDateTime {
+    fn now(&self) -> Timestamp {
         #[allow(clippy::disallowed_methods)]
-        OffsetDateTime::now_utc()
+        Timestamp::now()
     }
 }
 
@@ -85,11 +82,7 @@ pub struct MockClock {
 impl Default for MockClock {
     /// Creates a mock clock pinned to 2022-01-16 14:40:00 UTC.
     fn default() -> Self {
-        let dt = OffsetDateTime::parse(
-            "2022-01-16T14:40:00Z",
-            &time::format_description::well_known::Rfc3339,
-        )
-        .unwrap();
+        let dt = "2022-01-16T14:40:00Z".parse::<Timestamp>().unwrap();
         Self::new(dt)
     }
 }
@@ -97,9 +90,9 @@ impl Default for MockClock {
 impl MockClock {
     /// Build a mock clock starting at `start`.
     #[must_use]
-    pub fn new(start: OffsetDateTime) -> Self {
+    pub fn new(start: Timestamp) -> Self {
         Self {
-            epoch_secs: AtomicI64::new(start.unix_timestamp()),
+            epoch_secs: AtomicI64::new(start.as_second()),
         }
     }
 
@@ -107,22 +100,22 @@ impl MockClock {
     ///
     /// Negative durations are technically accepted by the underlying atomic
     /// add, but callers should treat this as moving time forward only.
-    pub fn advance(&self, delta: time::Duration) {
+    pub fn advance(&self, delta: jiff::SignedDuration) {
         self.epoch_secs
-            .fetch_add(delta.whole_seconds(), Ordering::Relaxed);
+            .fetch_add(delta.as_secs(), Ordering::Relaxed);
     }
 }
 
 impl Clock for MockClock {
-    fn now(&self) -> OffsetDateTime {
+    fn now(&self) -> Timestamp {
         let ts = self.epoch_secs.load(Ordering::Relaxed);
-        OffsetDateTime::from_unix_timestamp(ts).expect("stored timestamp is always valid")
+        Timestamp::from_second(ts).expect("stored timestamp is always valid")
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use time::Duration as SignedDuration;
+    use jiff::SignedDuration;
 
     use super::*;
 
@@ -143,7 +136,7 @@ mod tests {
         let clk = MockClock::default();
         let before = clk.now();
 
-        let step = SignedDuration::seconds(10);
+        let step = SignedDuration::from_secs(10);
         clk.advance(step);
 
         let after = clk.now();

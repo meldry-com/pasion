@@ -1,9 +1,9 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::{SignedDuration, Timestamp};
 use pasion_data::{AccessToken, AccessTokenState, Clock, Session, new_id};
 use rand_core::RngCore;
-use time::{Duration as SignedDuration, OffsetDateTime};
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -31,13 +31,13 @@ struct OAuth2AccessTokenRow {
     oauth2_session_id: Uuid,
     access_token: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    expires_at: Option<OffsetDateTime>,
+    expires_at: Option<Timestamp>,
 
-    revoked_at: Option<OffsetDateTime>,
+    revoked_at: Option<Timestamp>,
 
-    first_used_at: Option<OffsetDateTime>,
+    first_used_at: Option<Timestamp>,
 }
 
 impl From<OAuth2AccessTokenRow> for AccessToken {
@@ -67,8 +67,8 @@ struct NewOAuth2AccessToken {
     oauth2_session_id: Uuid,
     access_token: String,
 
-    created_at: OffsetDateTime,
-    expires_at: Option<time::OffsetDateTime>,
+    created_at: Timestamp,
+    expires_at: Option<jiff::Timestamp>,
 }
 
 #[async_trait]
@@ -223,10 +223,10 @@ impl pasion_data::oauth2::OAuth2AccessTokenRepository for PgOAuth2AccessTokenRep
     )]
     async fn cleanup_revoked(
         &mut self,
-        since: Option<OffsetDateTime>,
-        until: OffsetDateTime,
+        since: Option<Timestamp>,
+        until: Timestamp,
         limit: usize,
-    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
+    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
         let limit_i64 = i64::try_from(limit).unwrap_or(i64::MAX);
 
         let res: CleanupResult = diesel::sql_query(
@@ -277,10 +277,10 @@ impl pasion_data::oauth2::OAuth2AccessTokenRepository for PgOAuth2AccessTokenRep
     )]
     async fn cleanup_expired(
         &mut self,
-        since: Option<OffsetDateTime>,
-        until: OffsetDateTime,
+        since: Option<Timestamp>,
+        until: Timestamp,
         limit: usize,
-    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
+    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
         let limit_i64 = i64::try_from(limit).unwrap_or(i64::MAX);
 
         let res: CleanupResult = diesel::sql_query(

@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 use ipnetwork::IpNetwork;
+use jiff::Timestamp;
 use oauth2_types::scope::{Scope, ScopeToken};
 use pasion_data::{
     BrowserSession, Client, Clock, Page, Pagination, Session, SessionState, User, new_id,
@@ -11,7 +12,6 @@ use pasion_data::{
     pagination::{Node, PaginationDirection},
 };
 use rand_core::RngCore;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -44,12 +44,12 @@ struct OAuthSessionLookup {
     oauth2_client_id: Uuid,
     scope_list: Vec<String>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    finished_at: Option<OffsetDateTime>,
+    finished_at: Option<Timestamp>,
     user_agent: Option<String>,
 
-    last_active_at: Option<OffsetDateTime>,
+    last_active_at: Option<Timestamp>,
     last_active_ip: Option<IpNetwork>,
     human_name: Option<String>,
 }
@@ -108,7 +108,7 @@ struct NewOAuthSession {
     oauth2_client_id: Uuid,
     scope_list: Vec<String>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 }
 
 /// Macro to apply the common [`OAuth2SessionFilter`] conditions to a diesel
@@ -399,7 +399,7 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
     #[tracing::instrument(name = "db.oauth2_session.record_batch_activity", skip_all, err)]
     async fn record_batch_activity(
         &mut self,
-        mut activities: Vec<(Ulid, OffsetDateTime, Option<IpAddr>)>,
+        mut activities: Vec<(Ulid, Timestamp, Option<IpAddr>)>,
     ) -> Result<(), Self::Error> {
         // Sort the activity by ID, so that when batching the updates, Postgres
         // locks the rows in a stable order, preventing deadlocks
@@ -508,10 +508,10 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
     )]
     async fn cleanup_finished(
         &mut self,
-        since: Option<OffsetDateTime>,
-        until: OffsetDateTime,
+        since: Option<Timestamp>,
+        until: Timestamp,
         limit: usize,
-    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
+    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
         let res: CleanupResult = diesel::sql_query(
             r"
                 WITH
@@ -562,10 +562,10 @@ impl OAuth2SessionRepository for PgOAuth2SessionRepository<'_> {
     )]
     async fn cleanup_inactive_ips(
         &mut self,
-        since: Option<OffsetDateTime>,
-        threshold: OffsetDateTime,
+        since: Option<Timestamp>,
+        threshold: Timestamp,
         limit: usize,
-    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
+    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
         let res: CleanupResult = diesel::sql_query(
             r"
                 WITH to_update AS (

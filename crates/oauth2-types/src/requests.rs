@@ -14,6 +14,7 @@
 
 use std::{collections::HashSet, fmt, hash::Hash, num::NonZeroU32};
 
+use jiff::SignedDuration;
 use language_tags::LanguageTag;
 use pasion_iana::oauth::{OAuthAccessTokenType, OAuthTokenTypeHint};
 use serde::{Deserialize, Serialize};
@@ -21,7 +22,6 @@ use serde_with::{
     DeserializeFromStr, DisplayFromStr, DurationSeconds, SerializeDisplay, StringWithSeparator,
     TimestampSeconds, formats::SpaceSeparator, serde_as, skip_serializing_none,
 };
-use time::Duration as SignedDuration;
 use url::Url;
 
 use crate::{response_type::ResponseType, scope::Scope};
@@ -443,7 +443,7 @@ pub struct DeviceAuthorizationRequest {
 /// The default value of the `interval` between polling requests, if it is not
 /// set.
 pub const DEFAULT_DEVICE_AUTHORIZATION_INTERVAL: SignedDuration =
-    SignedDuration::microseconds(5 * 1_000 * 1_000);
+    SignedDuration::from_micros(5 * 1_000 * 1_000);
 
 /// A successful response from the [Device Authorization Endpoint].
 ///
@@ -778,7 +778,7 @@ pub struct IntrospectionResponse {
 
     /// Timestamp indicating when the token will expire.
     #[serde_as(as = "Option<TimestampSeconds>")]
-    pub exp: Option<time::OffsetDateTime>,
+    pub exp: Option<jiff::Timestamp>,
 
     /// Relative timestamp indicating when the token will expire,
     /// in seconds from the current instant.
@@ -787,11 +787,11 @@ pub struct IntrospectionResponse {
 
     /// Timestamp indicating when the token was issued.
     #[serde_as(as = "Option<TimestampSeconds>")]
-    pub iat: Option<time::OffsetDateTime>,
+    pub iat: Option<jiff::Timestamp>,
 
     /// Timestamp indicating when the token is not to be used before.
     #[serde_as(as = "Option<TimestampSeconds>")]
-    pub nbf: Option<time::OffsetDateTime>,
+    pub nbf: Option<jiff::Timestamp>,
 
     /// Subject of the token.
     pub sub: Option<String>,

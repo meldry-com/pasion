@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use pasion_data::{
     Clock, Page, Pagination, UpstreamOAuthLink, UpstreamOAuthLinkPatch, UpstreamOAuthProvider,
     User, new_id,
@@ -8,7 +9,6 @@ use pasion_data::{
     upstream_oauth2::{UpstreamOAuthLinkFilter, UpstreamOAuthLinkRepository},
 };
 use rand_core::RngCore;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -40,9 +40,9 @@ struct LinkLookup {
     subject: String,
     human_account_name: Option<String>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    updated_at: OffsetDateTime,
+    updated_at: Timestamp,
 }
 
 impl Node<Ulid> for LinkLookup {
@@ -75,9 +75,9 @@ struct NewLink {
     subject: String,
     human_account_name: Option<String>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    updated_at: OffsetDateTime,
+    updated_at: Timestamp,
 }
 
 #[async_trait]
@@ -209,7 +209,7 @@ impl UpstreamOAuthLinkRepository for PgUpstreamOAuthLinkRepository<'_> {
         diesel::update(upstream_oauth_links::table.find(Uuid::from(upstream_oauth_link.id)))
             .set((
                 upstream_oauth_links::user_id.eq(Some(Uuid::from(user.id))),
-                upstream_oauth_links::updated_at.eq(OffsetDateTime::now_utc()),
+                upstream_oauth_links::updated_at.eq(Timestamp::now()),
             ))
             .execute(self.conn)
             .await?;
