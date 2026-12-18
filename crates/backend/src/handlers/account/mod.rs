@@ -211,10 +211,10 @@ pub struct Connection<T: Serialize> {
 
 #[derive(Deserialize, Default, Clone, Copy)]
 pub struct DateFilter {
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub after: Option<time::OffsetDateTime>,
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub before: Option<time::OffsetDateTime>,
+    #[serde(default)]
+    pub after: Option<jiff::Timestamp>,
+    #[serde(default)]
+    pub before: Option<jiff::Timestamp>,
 }
 
 /// Cookie management for user registration sessions.

@@ -2,6 +2,7 @@ use std::{collections::HashMap, sync::LazyLock};
 
 use headers::authorization::{Basic, Bearer, Credentials as _};
 use http::StatusCode;
+use jiff::{SignedDuration, Timestamp};
 use oauth2_types::errors::{ClientError, ClientErrorCode};
 use pasion_data::{Client, JwksOrJwksUri, RepositoryAccess, oauth2::OAuth2ClientRepository};
 use pasion_iana::{jose::JsonWebSignatureAlg, oauth::OAuthClientAuthenticationMethod};
@@ -18,7 +19,6 @@ use salvo::{
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
 use thiserror::Error;
-use time::{Duration as SignedDuration, OffsetDateTime};
 
 use crate::record_error;
 
@@ -114,7 +114,7 @@ impl Credentials {
         client: &Client,
         token_endpoint: &url::Url,
         issuer: &url::Url,
-        now: OffsetDateTime,
+        now: Timestamp,
     ) -> Result<(), CredentialsVerificationError> {
         match (self, method) {
             (Credentials::None { .. }, OAuthClientAuthenticationMethod::None) => {}
@@ -212,7 +212,7 @@ impl Credentials {
 }
 
 fn max_client_assertion_lifetime() -> SignedDuration {
-    SignedDuration::minutes(5)
+    SignedDuration::from_mins(5)
 }
 
 fn validate_client_assertion_alg(
@@ -233,7 +233,7 @@ fn validate_client_assertion_claims(
     expected_client_id: &str,
     token_endpoint: &url::Url,
     issuer: &url::Url,
-    now: OffsetDateTime,
+    now: Timestamp,
 ) -> Result<(), CredentialsVerificationError> {
     let mut claims = jwt.payload().clone();
     let time_options = TimeOptions::new(now);
@@ -665,12 +665,8 @@ mod tests {
         Jwt::try_from(token).unwrap()
     }
 
-    fn fixed_now() -> OffsetDateTime {
-        OffsetDateTime::parse(
-            "2026-05-06T12:00:00Z",
-            &time::format_description::well_known::Rfc3339,
-        )
-        .unwrap()
+    fn fixed_now() -> Timestamp {
+        "2026-05-06T12:00:00Z".parse::<Timestamp>().unwrap()
     }
 
     #[test]
@@ -682,8 +678,8 @@ mod tests {
             "iss": "client-123",
             "sub": "client-123",
             "aud": "https://example.com/oauth2/token",
-            "exp": (now + SignedDuration::minutes(1)).unix_timestamp(),
-            "iat": now.unix_timestamp(),
+            "exp": (now + SignedDuration::from_mins(1)).as_second(),
+            "iat": now.as_second(),
             "jti": "assertion-1"
         }));
 
@@ -710,7 +706,7 @@ mod tests {
             "iss": "client-123",
             "sub": "client-123",
             "aud": "https://example.com/",
-            "exp": (now + SignedDuration::minutes(1)).unix_timestamp(),
+            "exp": (now + SignedDuration::from_mins(1)).as_second(),
         }));
 
         validate_client_assertion_claims(&jwt, "client-123", &token_endpoint, &issuer, now)
@@ -726,7 +722,7 @@ mod tests {
             "iss": "client-123",
             "sub": "client-123",
             "aud": "https://attacker.example/token",
-            "exp": (now + SignedDuration::minutes(1)).unix_timestamp(),
+            "exp": (now + SignedDuration::from_mins(1)).as_second(),
         }));
 
         assert!(matches!(
@@ -744,7 +740,7 @@ mod tests {
             "iss": "client-123",
             "sub": "other-client",
             "aud": "https://example.com/oauth2/token",
-            "exp": (now + SignedDuration::minutes(1)).unix_timestamp(),
+            "exp": (now + SignedDuration::from_mins(1)).as_second(),
         }));
 
         assert!(matches!(
@@ -762,7 +758,7 @@ mod tests {
             "iss": "client-123",
             "sub": "client-123",
             "aud": "https://example.com/oauth2/token",
-            "exp": (now + SignedDuration::minutes(30)).unix_timestamp(),
+            "exp": (now + SignedDuration::from_mins(30)).as_second(),
         }));
 
         assert!(matches!(

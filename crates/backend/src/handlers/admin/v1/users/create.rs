@@ -4,6 +4,7 @@
 
 //! Creation endpoints: `POST /users` and `POST /users/batch-invite`.
 
+use jiff::SignedDuration;
 use pasion_data::audit::{AdminOperation, NewAdminOperationLog};
 use pasion_matrix::ProvisionRequest;
 use rand::distr::{Alphanumeric, SampleString};
@@ -11,7 +12,6 @@ use salvo::prelude::*;
 use salvo_oapi::{ToSchema, endpoint};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use time::Duration as SignedDuration;
 use tracing::warn;
 
 use crate::{
@@ -207,8 +207,8 @@ pub async fn batch_invite(
                 .ok_or_else(|| AppError::bad_request("expires_in_hours is out of range"))?;
             clock
                 .now()
-                .checked_add(SignedDuration::seconds(seconds))
-                .ok_or_else(|| AppError::bad_request("expires_in_hours is out of range"))
+                .checked_add(SignedDuration::from_secs(seconds))
+                .map_err(|_| AppError::bad_request("expires_in_hours is out of range"))
         })
         .transpose()?;
 

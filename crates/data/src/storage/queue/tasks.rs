@@ -1,9 +1,9 @@
+use jiff::Timestamp;
 use pasion_data::{
     BrowserSession, Session, User, UserEmailAuthentication, UserPhoneAuthentication,
     UserRecoverySession,
 };
 use serde::{Deserialize, Serialize};
-use time::OffsetDateTime;
 use ulid::Ulid;
 
 use super::InsertableJob;
@@ -627,8 +627,7 @@ impl InsertableJob for ExpireInactiveSessionsJob {
 /// Expire inactive OAuth 2.0 sessions
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct ExpireInactiveOAuthSessionsJob {
-    #[serde(with = "time::serde::rfc3339")]
-    threshold: OffsetDateTime,
+    threshold: Timestamp,
     after: Option<Ulid>,
 }
 
@@ -639,7 +638,7 @@ impl ExpireInactiveOAuthSessionsJob {
     ///
     /// * `threshold` - The threshold to expire sessions at
     #[must_use]
-    pub fn new(threshold: OffsetDateTime) -> Self {
+    pub fn new(threshold: Timestamp) -> Self {
         Self {
             threshold,
             after: None,
@@ -648,7 +647,7 @@ impl ExpireInactiveOAuthSessionsJob {
 
     /// Get the threshold to expire sessions at
     #[must_use]
-    pub fn threshold(&self) -> OffsetDateTime {
+    pub fn threshold(&self) -> Timestamp {
         self.threshold
     }
 
@@ -685,8 +684,7 @@ impl InsertableJob for ExpireInactiveOAuthSessionsJob {
 /// Expire inactive user sessions
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ExpireInactiveUserSessionsJob {
-    #[serde(with = "time::serde::rfc3339")]
-    threshold: OffsetDateTime,
+    threshold: Timestamp,
     after: Option<Ulid>,
 }
 
@@ -697,7 +695,7 @@ impl ExpireInactiveUserSessionsJob {
     ///
     /// * `threshold` - The threshold to expire sessions at
     #[must_use]
-    pub fn new(threshold: OffsetDateTime) -> Self {
+    pub fn new(threshold: Timestamp) -> Self {
         Self {
             threshold,
             after: None,
@@ -706,7 +704,7 @@ impl ExpireInactiveUserSessionsJob {
 
     /// Get the threshold to expire sessions at
     #[must_use]
-    pub fn threshold(&self) -> OffsetDateTime {
+    pub fn threshold(&self) -> Timestamp {
         self.threshold
     }
 

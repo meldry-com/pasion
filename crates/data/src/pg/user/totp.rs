@@ -1,9 +1,9 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use pasion_data::{Clock, User, UserTotpConfig, new_id, user::UserTotpRepository};
 use rand_core::RngCore;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -32,9 +32,9 @@ struct UserTotpLookup {
     digits: i32,
     period: i32,
 
-    confirmed_at: Option<OffsetDateTime>,
+    confirmed_at: Option<Timestamp>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 }
 
 #[derive(Insertable)]
@@ -47,7 +47,7 @@ struct NewUserTotpConfig {
     digits: i32,
     period: i32,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 }
 
 #[async_trait]

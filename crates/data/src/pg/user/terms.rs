@@ -29,7 +29,7 @@ struct NewUserTerms {
     user_id: Uuid,
     terms_url: String,
 
-    created_at: time::OffsetDateTime,
+    created_at: jiff::Timestamp,
 }
 
 #[async_trait]

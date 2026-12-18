@@ -4,13 +4,13 @@ use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
 use ipnetwork::IpNetwork;
+use jiff::Timestamp;
 use pasion_data::{
     Clock, UpstreamOAuthAuthorizationSession, UserEmailAuthentication, UserPhoneAuthentication,
     UserRegistration, UserRegistrationPassword, UserRegistrationToken, new_id,
     user::UserRegistrationRepository,
 };
 use rand_core::RngCore;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use url::Url;
 use uuid::Uuid;
@@ -49,9 +49,9 @@ struct UserRegistrationRow {
     hashed_password_version: Option<i32>,
     upstream_oauth_authorization_session_id: Option<Uuid>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    completed_at: Option<OffsetDateTime>,
+    completed_at: Option<Timestamp>,
 }
 
 impl TryFrom<UserRegistrationRow> for UserRegistration {
@@ -124,7 +124,7 @@ struct NewUserRegistration {
     post_auth_action: Option<serde_json::Value>,
     username: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 }
 
 #[async_trait]
@@ -554,6 +554,7 @@ mod tests {
     use std::net::{IpAddr, Ipv4Addr};
 
     use ipnetwork::IpNetwork;
+    use jiff::Timestamp;
     use oauth2_types::scope::Scope;
     use pasion_data::{
         Clock, RepositoryAccess as _, RepositoryFactory as _, UpstreamOAuthProviderClaimsImports,
@@ -564,7 +565,6 @@ mod tests {
     use pasion_iana::jose::JsonWebSignatureAlg;
     use rand_chacha::ChaChaRng;
     use rand_core::SeedableRng;
-    use time::OffsetDateTime;
     use uuid::Uuid;
 
     use super::UserRegistrationRow;
@@ -708,7 +708,7 @@ mod tests {
             hashed_password: None,
             hashed_password_version: None,
             upstream_oauth_authorization_session_id: None,
-            created_at: OffsetDateTime::now_utc(),
+            created_at: Timestamp::now(),
             completed_at: None,
         };
 

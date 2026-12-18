@@ -1,4 +1,4 @@
-use std::{future::Future, str::FromStr, sync::Arc, time::Duration};
+use std::{future::Future, jiff::SignedDuration, str::FromStr, sync::Arc};
 
 use futures_util::FutureExt as _;
 use headers::{ContentLength, HeaderMapExt as _, UserAgent};

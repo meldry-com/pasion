@@ -1,6 +1,6 @@
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use time::OffsetDateTime;
 use url::Url;
 
 use crate::Ulid;
@@ -36,20 +36,18 @@ pub struct NotificationRequest {
     /// Optional cross-system correlation key for tracing and audit.
     pub correlation_key: Option<String>,
     /// When the request was recorded.
-    #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub created_at: Timestamp,
     /// When the request becomes eligible for delivery.
-    #[serde(with = "time::serde::rfc3339")]
-    pub scheduled_at: OffsetDateTime,
+    pub scheduled_at: Timestamp,
     /// When delivery processing first started.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub started_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub started_at: Option<Timestamp>,
     /// When the request reached a terminal successful state.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub completed_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub completed_at: Option<Timestamp>,
     /// When the request was explicitly cancelled.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub cancelled_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub cancelled_at: Option<Timestamp>,
 }
 
 /// The business origin of a persisted notification request.
@@ -134,23 +132,22 @@ pub struct NotificationDelivery {
     /// Last terminal or most recent failure captured for this delivery.
     pub last_failure: Option<NotificationDeliveryFailure>,
     /// When the delivery record was created.
-    #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub created_at: Timestamp,
     /// When a worker reserved this delivery for processing.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub reserved_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub reserved_at: Option<Timestamp>,
     /// When the current attempt began contacting the provider.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub sent_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub sent_at: Option<Timestamp>,
     /// When the platform observed terminal success.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub delivered_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub delivered_at: Option<Timestamp>,
     /// When the most recent terminal failure occurred.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub failed_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub failed_at: Option<Timestamp>,
     /// When this delivery should be retried next.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub next_retry_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub next_retry_at: Option<Timestamp>,
 }
 
 impl NotificationDelivery {
@@ -280,8 +277,7 @@ pub struct NotificationEventLog {
     /// Structured event metadata for audits and debugging.
     pub metadata: Value,
     /// When the event occurred.
-    #[serde(with = "time::serde::rfc3339")]
-    pub occurred_at: OffsetDateTime,
+    pub occurred_at: Timestamp,
 }
 
 /// Immutable notification lifecycle event kind.
@@ -359,11 +355,10 @@ pub struct NotificationTemplateVersion {
     /// Body template content.
     pub body_template: String,
     /// When this version was created.
-    #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub created_at: Timestamp,
     /// When this version was published for delivery use.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub published_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub published_at: Option<Timestamp>,
 }
 
 /// A user's notification channel preference.
@@ -380,8 +375,7 @@ pub struct NotificationPreference {
     /// Whether the channel is enabled for the user.
     pub enabled: bool,
     /// When this preference was last updated.
-    #[serde(with = "time::serde::rfc3339")]
-    pub updated_at: OffsetDateTime,
+    pub updated_at: Timestamp,
 }
 
 /// Binding between a notification channel and a provider.
@@ -401,8 +395,7 @@ pub struct NotificationProviderBinding {
     /// Whether this binding is currently active.
     pub enabled: bool,
     /// When this binding was created.
-    #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub created_at: Timestamp,
 }
 
 #[cfg(test)]
@@ -412,7 +405,7 @@ mod tests {
         reason = "unit tests use wall-clock timestamps only as sample data"
     )]
 
-    use time::OffsetDateTime;
+    use jiff::Timestamp;
 
     use super::{
         NotificationDelivery, NotificationDeliveryFailure, NotificationDeliveryStatus,
@@ -446,12 +439,12 @@ mod tests {
                 message: Some("gateway timeout".to_owned()),
                 retryable: true,
             }),
-            created_at: OffsetDateTime::now_utc(),
+            created_at: Timestamp::now(),
             reserved_at: None,
             sent_at: None,
             delivered_at: None,
-            failed_at: Some(OffsetDateTime::now_utc()),
-            next_retry_at: Some(OffsetDateTime::now_utc()),
+            failed_at: Some(Timestamp::now()),
+            next_retry_at: Some(Timestamp::now()),
         };
 
         assert!(delivery.should_retry());

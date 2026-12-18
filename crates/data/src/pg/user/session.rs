@@ -3,6 +3,7 @@ use std::net::IpAddr;
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use pasion_data::{
     Authentication, AuthenticationMethod, BrowserSession, Clock, Page, Pagination, Password,
     UpstreamOAuthAuthorizationSession, User, new_id,
@@ -10,7 +11,6 @@ use pasion_data::{
     user::{BrowserSessionFilter, BrowserSessionRepository},
 };
 use rand_core::RngCore;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -43,12 +43,12 @@ struct UserSessionRow {
     id: Uuid,
     user_id: Uuid,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    finished_at: Option<OffsetDateTime>,
+    finished_at: Option<Timestamp>,
     user_agent: Option<String>,
 
-    last_active_at: Option<OffsetDateTime>,
+    last_active_at: Option<Timestamp>,
     last_active_ip: Option<ipnetwork::IpNetwork>,
 }
 
@@ -110,7 +110,7 @@ impl From<SessionLookup> for BrowserSession {
 struct AuthenticationLookup {
     id: Uuid,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
     user_password_id: Option<Uuid>,
     upstream_oauth_authorization_session_id: Option<Uuid>,
 }
@@ -151,7 +151,7 @@ struct NewUserSession {
     id: Uuid,
     user_id: Uuid,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
     user_agent: Option<String>,
 }
 
@@ -162,7 +162,7 @@ struct NewSessionAuthenticationPassword {
     id: Uuid,
     user_session_id: Uuid,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
     user_password_id: Option<Uuid>,
 }
 
@@ -173,7 +173,7 @@ struct NewSessionAuthenticationUpstream {
     id: Uuid,
     user_session_id: Uuid,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
     upstream_oauth_authorization_session_id: Option<Uuid>,
 }
 
@@ -571,7 +571,7 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
     #[tracing::instrument(name = "db.browser_session.record_batch_activity", skip_all, err)]
     async fn record_batch_activity(
         &mut self,
-        mut activities: Vec<(Ulid, OffsetDateTime, Option<IpAddr>)>,
+        mut activities: Vec<(Ulid, Timestamp, Option<IpAddr>)>,
     ) -> Result<(), Self::Error> {
         // Sort the activity by ID, so that when batching the updates, Postgres
         // locks the rows in a stable order, preventing deadlocks
@@ -626,10 +626,10 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
     )]
     async fn cleanup_finished(
         &mut self,
-        since: Option<OffsetDateTime>,
-        until: OffsetDateTime,
+        since: Option<Timestamp>,
+        until: Timestamp,
         limit: usize,
-    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
+    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
         let res: CleanupResult = diesel::sql_query(
             r"
                 WITH
@@ -681,10 +681,10 @@ impl BrowserSessionRepository for PgBrowserSessionRepository<'_> {
     )]
     async fn cleanup_inactive_ips(
         &mut self,
-        since: Option<OffsetDateTime>,
-        threshold: OffsetDateTime,
+        since: Option<Timestamp>,
+        threshold: Timestamp,
         limit: usize,
-    ) -> Result<(usize, Option<OffsetDateTime>), Self::Error> {
+    ) -> Result<(usize, Option<Timestamp>), Self::Error> {
         let res: CleanupResult = diesel::sql_query(
             r"
                 WITH to_update AS (

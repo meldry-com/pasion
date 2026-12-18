@@ -1,4 +1,4 @@
-use std::{num::NonZeroU32, time::Duration};
+use std::{jiff::SignedDuration, num::NonZeroU32};
 
 use camino::Utf8PathBuf;
 use schemars::JsonSchema;

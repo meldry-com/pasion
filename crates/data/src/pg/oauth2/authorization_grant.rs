@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use oauth2_types::{requests::ResponseMode, scope::Scope};
 use pasion_data::{
     AuthorizationCode, AuthorizationGrant, AuthorizationGrantStage, Client, Clock, Pkce, Session,
@@ -8,7 +9,6 @@ use pasion_data::{
 };
 use pasion_iana::oauth::PkceCodeChallengeMethod;
 use rand_core::RngCore;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use url::Url;
 use uuid::Uuid;
@@ -35,13 +35,13 @@ impl<'c> PgOAuth2AuthorizationGrantRepository<'c> {
 struct GrantLookup {
     id: Uuid,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    cancelled_at: Option<OffsetDateTime>,
+    cancelled_at: Option<Timestamp>,
 
-    fulfilled_at: Option<OffsetDateTime>,
+    fulfilled_at: Option<Timestamp>,
 
-    exchanged_at: Option<OffsetDateTime>,
+    exchanged_at: Option<Timestamp>,
     scope: String,
     state: Option<String>,
     nonce: Option<String>,
@@ -188,7 +188,7 @@ struct NewAuthorizationGrant {
     login_hint: Option<String>,
     locale: Option<String>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 }
 
 #[async_trait]

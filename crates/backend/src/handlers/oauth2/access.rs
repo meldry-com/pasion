@@ -1,4 +1,4 @@
-use std::{net::IpAddr, time::Duration};
+use std::{jiff::SignedDuration, net::IpAddr};
 
 use oauth2_types::requests::AuthorizationResponse;
 use pasion_data::{

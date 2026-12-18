@@ -1,5 +1,5 @@
 //! Embed Pasion without installing signals, tracing, or a network listener.
-use std::{sync::Arc, time::Duration};
+use std::{jiff::SignedDuration, sync::Arc};
 
 use anyhow::Context;
 use figment::Figment;

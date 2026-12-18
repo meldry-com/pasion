@@ -3,12 +3,12 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use pasion_data::{
     AccountContactPoint, AccountIdentityBinding, ContactChannel, IdentityProviderType,
     account::{AccountRepository, AccountSecuritySummary},
     audit::AccountSecurityEvent,
 };
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -45,7 +45,7 @@ struct UserEmailRow {
     user_id: Uuid,
     email: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 }
 
 #[derive(Debug, Clone, Queryable, Selectable)]
@@ -55,7 +55,7 @@ struct UserPhoneRow {
     user_id: Uuid,
     phone: String,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 }
 
 #[derive(Debug, Clone, Queryable, Selectable)]
@@ -68,7 +68,7 @@ struct AccountSecurityEventRow {
     ip_address: Option<ipnetwork::IpNetwork>,
     user_agent: Option<String>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 }
 
 impl TryFrom<AccountSecurityEventRow> for AccountSecurityEvent {
@@ -186,30 +186,26 @@ impl AccountRepository for PgAccountRepository<'_> {
     ) -> Result<Vec<AccountIdentityBinding>, Self::Error> {
         let user_uuid = Uuid::from(user_id);
 
-        let rows: Vec<(
-            Uuid,
-            Uuid,
-            String,
-            time::OffsetDateTime,
-            Option<String>,
-            Uuid,
-        )> = upstream_oauth_links::table
-            .inner_join(upstream_oauth_providers::table.on(
-                upstream_oauth_links::upstream_oauth_provider_id.eq(upstream_oauth_providers::id),
-            ))
-            .filter(upstream_oauth_links::user_id.eq(user_uuid))
-            .filter(upstream_oauth_links::unlinked_at.is_null())
-            .order(upstream_oauth_links::created_at.asc())
-            .select((
-                upstream_oauth_links::id,
-                upstream_oauth_links::user_id.assume_not_null(),
-                upstream_oauth_links::subject,
-                upstream_oauth_links::created_at,
-                upstream_oauth_links::human_account_name,
-                upstream_oauth_providers::id,
-            ))
-            .load(self.conn)
-            .await?;
+        let rows: Vec<(Uuid, Uuid, String, jiff::Timestamp, Option<String>, Uuid)> =
+            upstream_oauth_links::table
+                .inner_join(
+                    upstream_oauth_providers::table
+                        .on(upstream_oauth_links::upstream_oauth_provider_id
+                            .eq(upstream_oauth_providers::id)),
+                )
+                .filter(upstream_oauth_links::user_id.eq(user_uuid))
+                .filter(upstream_oauth_links::unlinked_at.is_null())
+                .order(upstream_oauth_links::created_at.asc())
+                .select((
+                    upstream_oauth_links::id,
+                    upstream_oauth_links::user_id.assume_not_null(),
+                    upstream_oauth_links::subject,
+                    upstream_oauth_links::created_at,
+                    upstream_oauth_links::human_account_name,
+                    upstream_oauth_providers::id,
+                ))
+                .load(self.conn)
+                .await?;
 
         let bindings = rows
             .into_iter()

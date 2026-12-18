@@ -354,9 +354,9 @@ pub async fn list_sessions(
 #[cfg(test)]
 mod tests {
     use hyper::{Request, StatusCode};
+    use jiff::SignedDuration;
     use oauth2_types::requests::GrantType;
     use pasion_data::{Clock as _, RepositoryAccess as _};
-    use time::Duration as SignedDuration;
     use ulid::Ulid;
 
     use crate::handlers::test_utils::{RequestBuilderExt, ResponseExt, TestState, setup};
@@ -433,11 +433,7 @@ mod tests {
         // The finished_at timestamp should be the same as the current time
         assert_eq!(
             body["data"]["attributes"]["finished_at"],
-            state
-                .clock
-                .now()
-                .format(&time::format_description::well_known::Rfc3339)
-                .unwrap()
+            state.clock.now().to_string()
         );
     }
 
@@ -470,7 +466,7 @@ mod tests {
         repo.save().await.unwrap();
 
         // Move the clock forward
-        state.clock.advance(SignedDuration::minutes(1));
+        state.clock.advance(SignedDuration::from_mins(1));
 
         let request = Request::post(format!(
             "/api/admin/v1/oauth2-sessions/{}/finish",

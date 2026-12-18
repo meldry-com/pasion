@@ -7,12 +7,12 @@ use diesel::{
     sql_types::{Array, BigInt, Jsonb, Nullable, Text, Timestamptz, Uuid as DieselUuid},
 };
 use diesel_async::RunQueryDsl;
+use jiff::{SignedDuration, Timestamp};
 use pasion_data::{
     Clock, new_id,
     queue::{AbandonedJob, Job, QueueJobRepository, Worker},
 };
 use rand_core::RngCore;
-use time::{Duration as SignedDuration, OffsetDateTime};
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -116,7 +116,7 @@ struct NewJob {
     payload: serde_json::Value,
     metadata: serde_json::Value,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 }
 
 /// Insertable row for scheduling a job at a later time.
@@ -128,8 +128,8 @@ struct NewScheduledJob {
     payload: serde_json::Value,
     metadata: serde_json::Value,
 
-    created_at: OffsetDateTime,
-    scheduled_at: Option<time::OffsetDateTime>,
+    created_at: Timestamp,
+    scheduled_at: Option<jiff::Timestamp>,
     schedule_name: Option<String>,
     status: String,
 }
@@ -192,7 +192,7 @@ impl QueueJobRepository for PgQueueJobRepository<'_> {
         queue_name: &str,
         payload: serde_json::Value,
         metadata: serde_json::Value,
-        scheduled_at: OffsetDateTime,
+        scheduled_at: Timestamp,
         schedule_name: Option<&str>,
     ) -> Result<(), Self::Error> {
         let created_at = clock.now();
@@ -541,10 +541,10 @@ struct UuidRow {
 mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    use jiff::SignedDuration;
     use pasion_data::{RepositoryAccess as _, RepositoryFactory as _, clock::MockClock};
     use rand_chacha::ChaChaRng;
     use rand_core::SeedableRng;
-    use time::Duration as SignedDuration;
 
     use crate::PgRepositoryFactory;
 
@@ -588,11 +588,11 @@ mod tests {
             .unwrap();
         let job = reserved.into_iter().next().expect("reserved one job");
 
-        clock.advance(SignedDuration::minutes(3));
+        clock.advance(SignedDuration::from_mins(3));
 
         let dead_workers = repo
             .queue_worker()
-            .shutdown_dead_workers(&clock, SignedDuration::minutes(2))
+            .shutdown_dead_workers(&clock, SignedDuration::from_mins(2))
             .await
             .unwrap();
         assert_eq!(dead_workers.len(), 1);

@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use pasion_data::{
     Clock, WorkflowEvent, WorkflowEventKind, WorkflowInstance, WorkflowInstanceStatus,
     WorkflowStep, WorkflowStepStatus, new_id,
@@ -10,7 +11,6 @@ use pasion_data::{
 };
 use rand_core::RngCore;
 use serde::de::DeserializeOwned;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -48,19 +48,19 @@ struct WorkflowInstanceRow {
     context: serde_json::Value,
     correlation_key: Option<String>,
 
-    started_at: Option<OffsetDateTime>,
+    started_at: Option<Timestamp>,
 
-    completed_at: Option<OffsetDateTime>,
+    completed_at: Option<Timestamp>,
 
-    failed_at: Option<OffsetDateTime>,
+    failed_at: Option<Timestamp>,
 
-    cancelled_at: Option<OffsetDateTime>,
+    cancelled_at: Option<Timestamp>,
 
-    expires_at: Option<OffsetDateTime>,
+    expires_at: Option<Timestamp>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    updated_at: OffsetDateTime,
+    updated_at: Timestamp,
 }
 
 impl TryFrom<WorkflowInstanceRow> for WorkflowInstance {
@@ -105,17 +105,17 @@ struct WorkflowStepRow {
     last_error_code: Option<String>,
     last_error_message: Option<String>,
 
-    scheduled_at: Option<OffsetDateTime>,
+    scheduled_at: Option<Timestamp>,
 
-    started_at: Option<OffsetDateTime>,
+    started_at: Option<Timestamp>,
 
-    completed_at: Option<OffsetDateTime>,
+    completed_at: Option<Timestamp>,
 
-    failed_at: Option<OffsetDateTime>,
+    failed_at: Option<Timestamp>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    updated_at: OffsetDateTime,
+    updated_at: Timestamp,
 }
 
 impl TryFrom<WorkflowStepRow> for WorkflowStep {
@@ -169,7 +169,7 @@ struct WorkflowEventRow {
     actor: serde_json::Value,
     payload: serde_json::Value,
 
-    occurred_at: OffsetDateTime,
+    occurred_at: Timestamp,
 }
 
 impl TryFrom<WorkflowEventRow> for WorkflowEvent {
@@ -204,13 +204,13 @@ struct InsertableWorkflowInstance {
     input: serde_json::Value,
     context: serde_json::Value,
     correlation_key: Option<String>,
-    started_at: Option<time::OffsetDateTime>,
-    completed_at: Option<time::OffsetDateTime>,
-    failed_at: Option<time::OffsetDateTime>,
-    cancelled_at: Option<time::OffsetDateTime>,
-    expires_at: Option<time::OffsetDateTime>,
-    created_at: time::OffsetDateTime,
-    updated_at: time::OffsetDateTime,
+    started_at: Option<jiff::Timestamp>,
+    completed_at: Option<jiff::Timestamp>,
+    failed_at: Option<jiff::Timestamp>,
+    cancelled_at: Option<jiff::Timestamp>,
+    expires_at: Option<jiff::Timestamp>,
+    created_at: jiff::Timestamp,
+    updated_at: jiff::Timestamp,
 }
 
 #[derive(Insertable)]
@@ -227,12 +227,12 @@ struct InsertableWorkflowStep {
     attempt_count: i32,
     last_error_code: Option<String>,
     last_error_message: Option<String>,
-    scheduled_at: Option<time::OffsetDateTime>,
-    started_at: Option<time::OffsetDateTime>,
-    completed_at: Option<time::OffsetDateTime>,
-    failed_at: Option<time::OffsetDateTime>,
-    created_at: time::OffsetDateTime,
-    updated_at: time::OffsetDateTime,
+    scheduled_at: Option<jiff::Timestamp>,
+    started_at: Option<jiff::Timestamp>,
+    completed_at: Option<jiff::Timestamp>,
+    failed_at: Option<jiff::Timestamp>,
+    created_at: jiff::Timestamp,
+    updated_at: jiff::Timestamp,
 }
 
 #[derive(Insertable)]
@@ -244,7 +244,7 @@ struct InsertableWorkflowEvent {
     kind: String,
     actor: serde_json::Value,
     payload: serde_json::Value,
-    occurred_at: time::OffsetDateTime,
+    occurred_at: jiff::Timestamp,
 }
 
 // ── Repository implementation ────────────────────────────────────────

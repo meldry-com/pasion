@@ -35,9 +35,9 @@ pub struct AddRequest {
 
     /// Point in time after which the token is no longer valid. Never expires
     /// when absent.
-    #[serde(with = "time::serde::rfc3339::option", default)]
+    #[serde(default)]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    expires_at: Option<time::OffsetDateTime>,
+    expires_at: Option<jiff::Timestamp>,
 }
 
 /// Create a new user-registration token.
@@ -344,7 +344,7 @@ pub struct UpdateRequest {
     )]
     #[expect(clippy::option_option)]
     #[schemars(with = "Option<Option<crate::handlers::admin::schema::Timestamp>>")]
-    expires_at: Option<Option<time::OffsetDateTime>>,
+    expires_at: Option<Option<jiff::Timestamp>>,
 
     /// Updated usage cap, or `null` to remove the limit
     #[expect(clippy::option_option)]
@@ -356,14 +356,12 @@ pub struct UpdateRequest {
     usage_limit: Option<Option<u32>>,
 }
 
-fn nullable_expiry<'de, D>(
-    deserializer: D,
-) -> Result<Option<Option<time::OffsetDateTime>>, D::Error>
+fn nullable_expiry<'de, D>(deserializer: D) -> Result<Option<Option<jiff::Timestamp>>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     #[derive(serde::Deserialize)]
-    struct Timestamp(#[serde(with = "time::serde::rfc3339")] time::OffsetDateTime);
+    struct Timestamp(jiff::Timestamp);
 
     nullable_field::<Option<Timestamp>, D>(deserializer)
         .map(|value| value.map(|timestamp| timestamp.map(|timestamp| timestamp.0)))
@@ -422,9 +420,9 @@ pub async fn update_token(
 mod tests {
     use hyper::{Request, StatusCode};
     use insta::assert_json_snapshot;
+    use jiff::SignedDuration;
     use pasion_data::Clock as _;
     use serde_json::json;
-    use time::Duration as SignedDuration;
     use ulid::Ulid;
 
     use crate::handlers::test_utils::{RequestBuilderExt, ResponseExt, TestState, setup};
@@ -730,7 +728,7 @@ mod tests {
             .unwrap();
 
         // 5 -- already expired
-        let past = ts.clock.now() - SignedDuration::hours(24);
+        let past = ts.clock.now() - SignedDuration::from_hours(24);
         repo.user_registration_token()
             .add(
                 &mut ts.rng(),
@@ -2087,11 +2085,7 @@ mod tests {
 
         assert_eq!(
             body["data"]["attributes"]["revoked_at"],
-            state
-                .clock
-                .now()
-                .format(&time::format_description::well_known::Rfc3339)
-                .unwrap()
+            state.clock.now().to_string()
         );
     }
 
@@ -2123,7 +2117,7 @@ mod tests {
 
         repo.save().await.unwrap();
 
-        state.clock.advance(SignedDuration::minutes(1));
+        state.clock.advance(SignedDuration::from_mins(1));
 
         let request = Request::post(format!(
             "/api/admin/v1/user-registration-tokens/{}/revoke",
@@ -2311,14 +2305,14 @@ mod tests {
         repo.save().await.unwrap();
 
         // Set an expiry date
-        let new_expiry = state.clock.now() + SignedDuration::hours(24 * 30);
+        let new_expiry = state.clock.now() + SignedDuration::from_hours(24 * 30);
         let request = Request::put(format!(
             "/api/admin/v1/user-registration-tokens/{}",
             reg_token.id
         ))
         .bearer(&token)
         .json(json!({
-            "expires_at": new_expiry.format(&time::format_description::well_known::Rfc3339).unwrap()
+            "expires_at": new_expiry.to_string()
         }));
 
         let response = state.request(request).await;
@@ -2515,14 +2509,14 @@ mod tests {
 
         repo.save().await.unwrap();
 
-        let new_expiry = state.clock.now() + SignedDuration::hours(24 * 30);
+        let new_expiry = state.clock.now() + SignedDuration::from_hours(24 * 30);
         let request = Request::put(format!(
             "/api/admin/v1/user-registration-tokens/{}",
             reg_token.id
         ))
         .bearer(&token)
         .json(json!({
-            "expires_at": new_expiry.format(&time::format_description::well_known::Rfc3339).unwrap(),
+            "expires_at": new_expiry.to_string(),
             "usage_limit": 20
         }));
 
@@ -2572,7 +2566,7 @@ mod tests {
                 &state.clock,
                 "test_update_none".to_owned(),
                 Some(5),
-                Some(state.clock.now() + SignedDuration::hours(24 * 30)),
+                Some(state.clock.now() + SignedDuration::from_hours(24 * 30)),
             )
             .await
             .unwrap();

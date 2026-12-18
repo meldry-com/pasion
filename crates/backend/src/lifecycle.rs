@@ -1,4 +1,4 @@
-use std::{process::ExitCode, time::Duration};
+use std::{jiff::SignedDuration, process::ExitCode};
 
 use futures_util::future::BoxFuture;
 #[cfg(unix)]

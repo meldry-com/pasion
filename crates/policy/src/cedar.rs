@@ -137,15 +137,15 @@ impl CedarEvaluator {
             serde_json::to_value(input).map_err(EvaluationError::Serialization)?;
 
         // Inject time context fields for time-based policy evaluation.
-        let utc = time::OffsetDateTime::now_utc();
+        let utc = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC);
         let day_of_week = match utc.weekday() {
-            time::Weekday::Monday => "monday",
-            time::Weekday::Tuesday => "tuesday",
-            time::Weekday::Wednesday => "wednesday",
-            time::Weekday::Thursday => "thursday",
-            time::Weekday::Friday => "friday",
-            time::Weekday::Saturday => "saturday",
-            time::Weekday::Sunday => "sunday",
+            jiff::civil::Weekday::Monday => "monday",
+            jiff::civil::Weekday::Tuesday => "tuesday",
+            jiff::civil::Weekday::Wednesday => "wednesday",
+            jiff::civil::Weekday::Thursday => "thursday",
+            jiff::civil::Weekday::Friday => "friday",
+            jiff::civil::Weekday::Saturday => "saturday",
+            jiff::civil::Weekday::Sunday => "sunday",
         };
         if let serde_json::Value::Object(ref mut map) = context_json {
             map.insert(
@@ -158,7 +158,7 @@ impl CedarEvaluator {
             );
             map.insert(
                 "current_timestamp".to_owned(),
-                serde_json::Value::from(utc.unix_timestamp()),
+                serde_json::Value::from(utc.timestamp().as_second()),
             );
         }
 

@@ -1,13 +1,13 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use pasion_data::{
     Clock, new_id,
     personal::{PersonalAccessToken, PersonalAccessTokenRepository, session::PersonalSession},
 };
 use rand_core::RngCore;
 use sha2::{Digest, Sha256};
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -34,11 +34,11 @@ struct PersonalAccessTokenRow {
     id: Uuid,
     personal_session_id: Uuid,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    expires_at: Option<OffsetDateTime>,
+    expires_at: Option<Timestamp>,
 
-    revoked_at: Option<OffsetDateTime>,
+    revoked_at: Option<Timestamp>,
 }
 
 impl From<PersonalAccessTokenRow> for PersonalAccessToken {
@@ -61,8 +61,8 @@ struct NewPersonalAccessToken {
     personal_session_id: Uuid,
     access_token_sha256: Vec<u8>,
 
-    created_at: OffsetDateTime,
-    expires_at: Option<time::OffsetDateTime>,
+    created_at: Timestamp,
+    expires_at: Option<jiff::Timestamp>,
 }
 
 #[async_trait]
@@ -140,7 +140,7 @@ impl PersonalAccessTokenRepository for PgPersonalAccessTokenRepository<'_> {
         clock: &dyn Clock,
         session: &PersonalSession,
         access_token: &str,
-        expires_after: Option<time::Duration>,
+        expires_after: Option<jiff::SignedDuration>,
     ) -> Result<PersonalAccessToken, Self::Error> {
         let created_at = clock.now();
         let id = new_id(created_at, rng);

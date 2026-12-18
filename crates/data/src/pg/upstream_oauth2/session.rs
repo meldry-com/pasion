@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use pasion_data::{
     BrowserSession, Clock, Page, Pagination, UpstreamOAuthAuthorizationSession,
     UpstreamOAuthAuthorizationSessionState, UpstreamOAuthLink, UpstreamOAuthProvider, new_id,
@@ -8,7 +9,6 @@ use pasion_data::{
     upstream_oauth2::{UpstreamOAuthSessionFilter, UpstreamOAuthSessionRepository},
 };
 use rand_core::RngCore;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -43,14 +43,14 @@ struct SessionLookup {
     id_token_claims: Option<serde_json::Value>,
     userinfo: Option<serde_json::Value>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    completed_at: Option<OffsetDateTime>,
+    completed_at: Option<Timestamp>,
 
-    consumed_at: Option<OffsetDateTime>,
+    consumed_at: Option<Timestamp>,
     extra_callback_parameters: Option<serde_json::Value>,
 
-    unlinked_at: Option<OffsetDateTime>,
+    unlinked_at: Option<Timestamp>,
 }
 
 impl Node<Ulid> for SessionLookup {
@@ -158,9 +158,9 @@ struct NewSession {
     code_challenge_verifier: Option<String>,
     nonce: Option<String>,
 
-    created_at: OffsetDateTime,
-    completed_at: Option<time::OffsetDateTime>,
-    consumed_at: Option<time::OffsetDateTime>,
+    created_at: Timestamp,
+    completed_at: Option<jiff::Timestamp>,
+    consumed_at: Option<jiff::Timestamp>,
     id_token: Option<String>,
     userinfo: Option<serde_json::Value>,
 }

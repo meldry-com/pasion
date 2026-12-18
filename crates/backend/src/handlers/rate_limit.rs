@@ -127,7 +127,7 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static> KeyedLimiter<K> {
         let period_secs = period.as_secs_f64();
         // Use 10 cells for sliding window granularity (period / 10 per cell)
         let cells = 10;
-        let quota = CelledQuota::new(limit, cells, time::Duration::seconds_f64(period_secs));
+        let quota = CelledQuota::new(limit, cells, jiff::SignedDuration::from_secs_f64(period_secs));
         Some(Self {
             store: MokaStore::new(),
             template: SlidingGuard::default(),

@@ -1,3 +1,4 @@
+use jiff::SignedDuration;
 use language_tags::LanguageTag;
 use pasion_iana::{
     jose::{JsonWebEncryptionAlg, JsonWebEncryptionEnc, JsonWebSignatureAlg},
@@ -11,7 +12,6 @@ use serde::{
 };
 use serde_json::Value;
 use serde_with::{DurationSeconds, serde_as, skip_serializing_none};
-use time::Duration as SignedDuration;
 use url::Url;
 
 use super::{ClientMetadata, Localized, VerifiedClientMetadata};

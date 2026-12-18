@@ -4,6 +4,7 @@ use diesel::{
     sql_types::{BigInt, Timestamptz},
 };
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use pasion_data::{
     Clock, NotificationChannel, NotificationDelivery, NotificationDeliveryFailure,
     NotificationDeliveryStatus, NotificationEventKind, NotificationEventLog,
@@ -15,7 +16,6 @@ use pasion_data::{
 };
 use rand_core::RngCore;
 use serde::de::DeserializeOwned;
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -54,15 +54,15 @@ struct NotificationRequestRow {
     dedupe_key: Option<String>,
     correlation_key: Option<String>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    scheduled_at: OffsetDateTime,
+    scheduled_at: Timestamp,
 
-    started_at: Option<OffsetDateTime>,
+    started_at: Option<Timestamp>,
 
-    completed_at: Option<OffsetDateTime>,
+    completed_at: Option<Timestamp>,
 
-    cancelled_at: Option<OffsetDateTime>,
+    cancelled_at: Option<Timestamp>,
 }
 
 impl TryFrom<NotificationRequestRow> for NotificationRequest {
@@ -102,17 +102,17 @@ struct NotificationDeliveryRow {
     status: String,
     last_failure: Option<serde_json::Value>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    reserved_at: Option<OffsetDateTime>,
+    reserved_at: Option<Timestamp>,
 
-    sent_at: Option<OffsetDateTime>,
+    sent_at: Option<Timestamp>,
 
-    delivered_at: Option<OffsetDateTime>,
+    delivered_at: Option<Timestamp>,
 
-    failed_at: Option<OffsetDateTime>,
+    failed_at: Option<Timestamp>,
 
-    next_retry_at: Option<OffsetDateTime>,
+    next_retry_at: Option<Timestamp>,
 }
 
 impl TryFrom<NotificationDeliveryRow> for NotificationDelivery {
@@ -167,7 +167,7 @@ struct NotificationEventLogRow {
     summary: Option<String>,
     metadata: serde_json::Value,
 
-    occurred_at: OffsetDateTime,
+    occurred_at: Timestamp,
 }
 
 #[derive(Debug, Clone, Queryable, Selectable)]
@@ -178,7 +178,7 @@ struct NotificationPreferenceRow {
     channel: String,
     enabled: bool,
 
-    updated_at: OffsetDateTime,
+    updated_at: Timestamp,
 }
 
 impl TryFrom<NotificationPreferenceRow> for NotificationPreference {
@@ -227,11 +227,11 @@ struct NewNotificationRequestRow {
     status: String,
     dedupe_key: Option<String>,
     correlation_key: Option<String>,
-    created_at: time::OffsetDateTime,
-    scheduled_at: time::OffsetDateTime,
-    started_at: Option<time::OffsetDateTime>,
-    completed_at: Option<time::OffsetDateTime>,
-    cancelled_at: Option<time::OffsetDateTime>,
+    created_at: jiff::Timestamp,
+    scheduled_at: jiff::Timestamp,
+    started_at: Option<jiff::Timestamp>,
+    completed_at: Option<jiff::Timestamp>,
+    cancelled_at: Option<jiff::Timestamp>,
 }
 
 #[derive(Insertable)]
@@ -246,12 +246,12 @@ struct NewNotificationDeliveryRow {
     attempt_count: i32,
     status: String,
     last_failure: Option<serde_json::Value>,
-    created_at: time::OffsetDateTime,
-    reserved_at: Option<time::OffsetDateTime>,
-    sent_at: Option<time::OffsetDateTime>,
-    delivered_at: Option<time::OffsetDateTime>,
-    failed_at: Option<time::OffsetDateTime>,
-    next_retry_at: Option<time::OffsetDateTime>,
+    created_at: jiff::Timestamp,
+    reserved_at: Option<jiff::Timestamp>,
+    sent_at: Option<jiff::Timestamp>,
+    delivered_at: Option<jiff::Timestamp>,
+    failed_at: Option<jiff::Timestamp>,
+    next_retry_at: Option<jiff::Timestamp>,
 }
 
 #[derive(Insertable)]
@@ -264,7 +264,7 @@ struct NewNotificationEventLogRow {
     actor: serde_json::Value,
     summary: Option<String>,
     metadata: serde_json::Value,
-    occurred_at: time::OffsetDateTime,
+    occurred_at: jiff::Timestamp,
 }
 
 #[derive(Insertable)]
@@ -274,7 +274,7 @@ struct NewNotificationPreferenceRow {
     user_id: Uuid,
     channel: String,
     enabled: bool,
-    updated_at: time::OffsetDateTime,
+    updated_at: jiff::Timestamp,
 }
 
 impl TryFrom<ReservedDeliveryRow> for NotificationDelivery {
@@ -745,7 +745,7 @@ impl NotificationRepository for PgNotificationRepository<'_> {
         mut notification_delivery: NotificationDelivery,
         failure: NotificationDeliveryFailure,
         provider_message_id: Option<String>,
-        next_retry_at: Option<OffsetDateTime>,
+        next_retry_at: Option<Timestamp>,
     ) -> Result<NotificationDelivery, Self::Error> {
         let now = clock.now();
         notification_delivery.status = NotificationDeliveryStatus::Failed;
@@ -1186,7 +1186,7 @@ mod lease_tests {
                 .is_empty()
         );
         repo.save().await.unwrap();
-        clock.advance(time::Duration::minutes(6));
+        clock.advance(jiff::SignedDuration::from_mins(6));
         let mut repo = factory.create().await.unwrap();
         assert!(
             repo.notification()

@@ -3,13 +3,13 @@
 use async_trait::async_trait;
 use diesel::prelude::*;
 use diesel_async::RunQueryDsl;
+use jiff::Timestamp;
 use oauth2_types::scope::{Scope, ScopeToken};
 use pasion_data::{
     Clock, Page, Pagination, Session, SessionState, User,
     app_session::{AppSession, AppSessionFilter, AppSessionRepository, AppSessionState},
     pagination::PaginationDirection,
 };
-use time::OffsetDateTime;
 use ulid::Ulid;
 use uuid::Uuid;
 
@@ -39,12 +39,12 @@ struct AppSessionLookup {
     scope_list: Vec<String>,
     human_name: Option<String>,
 
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
-    finished_at: Option<OffsetDateTime>,
+    finished_at: Option<Timestamp>,
     user_agent: Option<String>,
 
-    last_active_at: Option<OffsetDateTime>,
+    last_active_at: Option<Timestamp>,
     last_active_ip: Option<ipnetwork::IpNetwork>,
 }
 
@@ -237,6 +237,7 @@ impl AppSessionRepository for PgAppSessionRepository<'_> {
 
 #[cfg(test)]
 mod tests {
+    use jiff::SignedDuration;
     use oauth2_types::{
         requests::GrantType,
         scope::{OPENID, Scope},
@@ -249,7 +250,6 @@ mod tests {
     };
     use rand_chacha::ChaChaRng;
     use rand_core::SeedableRng;
-    use time::Duration as SignedDuration;
 
     use crate::PgRepositoryFactory;
 
@@ -339,7 +339,7 @@ mod tests {
 
         // We're moving the clock forward by 1 minute between each session to ensure
         // we're getting consistent ordering in lists.
-        clock.advance(SignedDuration::minutes(1));
+        clock.advance(SignedDuration::from_mins(1));
 
         let oauth_session = repo
             .oauth2_session()

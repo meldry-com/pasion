@@ -31,7 +31,7 @@ impl<'c> PgPolicyDataRepository<'c> {
 struct PolicyDataRow {
     id: Uuid,
 
-    created_at: time::OffsetDateTime,
+    created_at: jiff::Timestamp,
     data: Value,
 }
 
@@ -51,7 +51,7 @@ impl From<PolicyDataRow> for PolicyData {
 struct NewPolicyData {
     id: Uuid,
 
-    created_at: time::OffsetDateTime,
+    created_at: jiff::Timestamp,
     data: Value,
 }
 
@@ -198,7 +198,7 @@ mod tests {
         assert_eq!(policy_data1, data_fetched1);
 
         // Set some new data
-        clock.advance(time::Duration::seconds(1));
+        clock.advance(jiff::SignedDuration::from_secs(1));
         let value2 = json!({"foo": "bar"});
         let policy_data2 = repo
             .policy_data()

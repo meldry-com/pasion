@@ -33,7 +33,7 @@ const RESULT: Key = Key::from_static_str("result");
 
 #[derive(Clone, Copy, Debug)]
 struct ActivityRecord {
-    end_time: time::OffsetDateTime,
+    end_time: jiff::Timestamp,
     ip: Option<IpAddr>,
 }
 

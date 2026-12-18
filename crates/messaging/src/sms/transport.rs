@@ -270,7 +270,7 @@ impl SmsTransport {
                 });
                 let body = serde_json::to_vec(&payload)
                     .expect("paloud internal sms payload should serialize");
-                let timestamp = time::OffsetDateTime::now_utc().unix_timestamp();
+                let timestamp = jiff::Timestamp::now().as_second();
                 let nonce = paloud_internal_nonce(timestamp);
                 let signature = sign_paloud_internal_request(
                     secret,

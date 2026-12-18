@@ -31,7 +31,7 @@ arc-swap.workspace = true
 # Core utilities
 anyhow.workspace = true
 camino.workspace = true
-time.workspace = true
+jiff.workspace = true
 http.workspace = true
 rand.workspace = true
 rand_chacha.workspace = true

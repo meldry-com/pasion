@@ -29,7 +29,7 @@ struct UserPasswordLookup {
     version: i32,
     upgraded_from_id: Option<Uuid>,
 
-    created_at: time::OffsetDateTime,
+    created_at: jiff::Timestamp,
 }
 
 #[derive(Insertable)]
@@ -41,7 +41,7 @@ struct NewUserPassword {
     version: i32,
     upgraded_from_id: Option<Uuid>,
 
-    created_at: time::OffsetDateTime,
+    created_at: jiff::Timestamp,
 }
 
 #[async_trait]

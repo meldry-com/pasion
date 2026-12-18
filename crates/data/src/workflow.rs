@@ -1,6 +1,6 @@
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use time::OffsetDateTime;
 
 use crate::Ulid;
 pub use crate::{pg::workflow::PgWorkflowRepository, storage::workflow::*};
@@ -27,26 +27,24 @@ pub struct WorkflowInstance {
     /// Optional cross-system correlation key.
     pub correlation_key: Option<String>,
     /// When execution first began.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub started_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub started_at: Option<Timestamp>,
     /// When the workflow completed successfully.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub completed_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub completed_at: Option<Timestamp>,
     /// When the workflow failed terminally.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub failed_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub failed_at: Option<Timestamp>,
     /// When the workflow was cancelled explicitly.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub cancelled_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub cancelled_at: Option<Timestamp>,
     /// When the workflow expires automatically, if applicable.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub expires_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub expires_at: Option<Timestamp>,
     /// When the workflow record was created.
-    #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub created_at: Timestamp,
     /// Last state mutation timestamp.
-    #[serde(with = "time::serde::rfc3339")]
-    pub updated_at: OffsetDateTime,
+    pub updated_at: Timestamp,
 }
 
 /// Lifecycle state for a workflow instance.
@@ -151,23 +149,21 @@ pub struct WorkflowStep {
     /// Optional human-readable error message from the latest failure.
     pub last_error_message: Option<String>,
     /// When the step became eligible to run.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub scheduled_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub scheduled_at: Option<Timestamp>,
     /// When execution started.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub started_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub started_at: Option<Timestamp>,
     /// When the step completed successfully.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub completed_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub completed_at: Option<Timestamp>,
     /// When the step failed terminally or most recently.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub failed_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub failed_at: Option<Timestamp>,
     /// When the step record was created.
-    #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub created_at: Timestamp,
     /// Last step mutation timestamp.
-    #[serde(with = "time::serde::rfc3339")]
-    pub updated_at: OffsetDateTime,
+    pub updated_at: Timestamp,
 }
 
 /// Lifecycle state for a workflow step.
@@ -221,8 +217,7 @@ pub struct WorkflowEvent {
     /// Structured event payload.
     pub payload: Value,
     /// When the event occurred.
-    #[serde(with = "time::serde::rfc3339")]
-    pub occurred_at: OffsetDateTime,
+    pub occurred_at: Timestamp,
 }
 
 /// Immutable workflow event kind.
@@ -263,23 +258,21 @@ pub struct WorkflowDeadline {
     /// Structured metadata for the deadline or timer source.
     pub payload: Value,
     /// When the deadline becomes due.
-    #[serde(with = "time::serde::rfc3339")]
-    pub due_at: OffsetDateTime,
+    pub due_at: Timestamp,
     /// When the deadline was satisfied normally.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub satisfied_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub satisfied_at: Option<Timestamp>,
     /// When the deadline was explicitly cancelled.
-    #[serde(with = "time::serde::rfc3339::option", default)]
-    pub cancelled_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub cancelled_at: Option<Timestamp>,
     /// When the deadline record was created.
-    #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub created_at: Timestamp,
 }
 
 impl WorkflowDeadline {
     /// Returns `true` when the deadline is open and past due.
     #[must_use]
-    pub fn is_overdue(&self, now: OffsetDateTime) -> bool {
+    pub fn is_overdue(&self, now: Timestamp) -> bool {
         matches!(self.status, WorkflowDeadlineStatus::Open) && self.due_at <= now
     }
 }
@@ -320,8 +313,7 @@ pub struct WorkflowAuditLog {
     /// Structured audit metadata for debugging and reports.
     pub metadata: Value,
     /// When the action occurred.
-    #[serde(with = "time::serde::rfc3339")]
-    pub occurred_at: OffsetDateTime,
+    pub occurred_at: Timestamp,
 }
 
 /// Human/audit-oriented action category for workflow logging.
@@ -345,8 +337,8 @@ mod tests {
         reason = "unit tests use wall-clock timestamps only as sample data"
     )]
 
+    use jiff::{SignedDuration, Timestamp};
     use serde_json::Value;
-    use time::{Duration as SignedDuration, OffsetDateTime};
 
     use super::{
         WorkflowDeadline, WorkflowDeadlineStatus, WorkflowInstanceStatus, WorkflowStepStatus,
@@ -377,7 +369,7 @@ mod tests {
 
     #[test]
     fn open_deadline_becomes_overdue_after_due_time() {
-        let now = OffsetDateTime::now_utc();
+        let now = Timestamp::now();
         let deadline = WorkflowDeadline {
             id: ulid::Ulid::nil(),
             workflow_instance_id: ulid::Ulid::nil(),
@@ -385,10 +377,10 @@ mod tests {
             deadline_key: "verify_email_timeout".to_owned(),
             status: WorkflowDeadlineStatus::Open,
             payload: Value::Null,
-            due_at: now - SignedDuration::minutes(1),
+            due_at: now - SignedDuration::from_mins(1),
             satisfied_at: None,
             cancelled_at: None,
-            created_at: now - SignedDuration::minutes(5),
+            created_at: now - SignedDuration::from_mins(5),
         };
 
         assert!(deadline.is_overdue(now));

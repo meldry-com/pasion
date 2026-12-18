@@ -5,6 +5,7 @@
 
 use std::net::IpAddr;
 
+use jiff::Timestamp;
 use pasion_data::personal::{
     PersonalAccessToken as DataModelPersonalAccessToken,
     session::{PersonalSession as DataModelPersonalSession, PersonalSessionOwner},
@@ -13,7 +14,6 @@ use salvo_oapi::ToSchema;
 use schemars::JsonSchema;
 use serde::Serialize;
 use thiserror::Error;
-use time::OffsetDateTime;
 use ulid::Ulid;
 
 /// A resource, with a type and an ID
@@ -46,27 +46,23 @@ pub struct User {
 
     /// When the user was created
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
     /// When the user was last updated through the local account model.
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    updated_at: OffsetDateTime,
+    updated_at: Timestamp,
 
     /// When the user was locked. If null, the user is not locked.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    locked_at: Option<OffsetDateTime>,
+    locked_at: Option<Timestamp>,
 
     /// When the user was deactivated. If null, the user is not deactivated.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    deactivated_at: Option<OffsetDateTime>,
+    deactivated_at: Option<Timestamp>,
 
     /// Whether the user can request admin privileges.
     admin: bool,
@@ -119,15 +115,13 @@ pub struct UserEmail {
 
     /// When the object was created
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
     /// When the object was last updated
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    updated_at: OffsetDateTime,
+    updated_at: Timestamp,
 
     /// The ID of the user who owns this email address
     #[schemars(with = "super::schema::Ulid")]
@@ -138,9 +132,8 @@ pub struct UserEmail {
 
     /// When the email was confirmed, if ever.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    confirmed_at: Option<OffsetDateTime>,
+    confirmed_at: Option<Timestamp>,
 
     /// Whether this email is the primary email for the account.
     is_primary: bool,
@@ -177,15 +170,13 @@ pub struct OAuth2Session {
 
     /// When the object was created
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
     /// When the session was finished
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    finished_at: Option<OffsetDateTime>,
+    finished_at: Option<Timestamp>,
 
     /// The ID of the user who owns the session
     #[schemars(with = "Option<super::schema::Ulid>")]
@@ -207,9 +198,8 @@ pub struct OAuth2Session {
 
     /// The last time the session was active
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    last_active_at: Option<OffsetDateTime>,
+    last_active_at: Option<Timestamp>,
 
     /// The last IP address used by the session
     last_active_ip: Option<IpAddr>,
@@ -253,15 +243,13 @@ pub struct UserSession {
 
     /// When the object was created
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
     /// When the session was finished
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    finished_at: Option<OffsetDateTime>,
+    finished_at: Option<Timestamp>,
 
     /// The ID of the user who owns the session
     #[schemars(with = "super::schema::Ulid")]
@@ -272,9 +260,8 @@ pub struct UserSession {
 
     /// The last time the session was active
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    last_active_at: Option<OffsetDateTime>,
+    last_active_at: Option<Timestamp>,
 
     /// The last IP address used by the session
     last_active_ip: Option<IpAddr>,
@@ -311,15 +298,13 @@ pub struct UpstreamOAuthLink {
 
     /// When the object was created
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
     /// When the object was last updated
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    updated_at: OffsetDateTime,
+    updated_at: Timestamp,
 
     /// The ID of the provider
     #[schemars(with = "super::schema::Ulid")]
@@ -367,9 +352,8 @@ pub struct PolicyData {
 
     /// The creation date of the policy data
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
     /// The policy data content
     data: serde_json::Value,
@@ -414,31 +398,27 @@ pub struct UserRegistrationToken {
 
     /// When the token was created
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
     /// When the token was last used. If null, the token has never been used.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    last_used_at: Option<OffsetDateTime>,
+    last_used_at: Option<Timestamp>,
 
     /// When the token expires. If null, the token never expires.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    expires_at: Option<OffsetDateTime>,
+    expires_at: Option<Timestamp>,
 
     /// When the token was revoked. If null, the token is not revoked.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    revoked_at: Option<OffsetDateTime>,
+    revoked_at: Option<Timestamp>,
 }
 
 impl UserRegistrationToken {
-    pub fn new(token: pasion_data::UserRegistrationToken, now: OffsetDateTime) -> Self {
+    pub fn new(token: pasion_data::UserRegistrationToken, now: Timestamp) -> Self {
         Self {
             id: token.id,
             valid: token.is_valid(now),
@@ -482,15 +462,13 @@ pub struct UpstreamOAuthProvider {
 
     /// When the provider was created
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
     /// When the provider was disabled. If null, the provider is enabled.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    disabled_at: Option<OffsetDateTime>,
+    disabled_at: Option<Timestamp>,
 
     /// Origin of this provider row.
     ///
@@ -632,15 +610,13 @@ pub struct PersonalSession {
 
     /// When the session was created
     #[salvo(schema(value_type = String, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339")]
     #[schemars(with = "crate::handlers::admin::schema::Timestamp")]
-    created_at: OffsetDateTime,
+    created_at: Timestamp,
 
     /// When the session was revoked, if applicable
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    revoked_at: Option<OffsetDateTime>,
+    revoked_at: Option<Timestamp>,
 
     /// The ID of the user who owns this session (if user-owned)
     #[schemars(with = "Option<super::schema::Ulid>")]
@@ -662,9 +638,8 @@ pub struct PersonalSession {
 
     /// When the session was last active
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    last_active_at: Option<OffsetDateTime>,
+    last_active_at: Option<Timestamp>,
 
     /// IP address of last activity
     last_active_ip: Option<IpAddr>,
@@ -674,9 +649,8 @@ pub struct PersonalSession {
     /// after this time.
     /// None if the current token won't expire or if the session is revoked.
     #[salvo(schema(value_type = Option<String>, format = "date-time"))]
-    #[serde(with = "time::serde::rfc3339::option")]
     #[schemars(with = "Option<crate::handlers::admin::schema::Timestamp>")]
-    expires_at: Option<OffsetDateTime>,
+    expires_at: Option<Timestamp>,
 
     /// The actual access token (only returned on creation or regeneration)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -759,7 +733,7 @@ mod personal_session_contract_tests {
         let actor = "01ARZ3NDEKTSV4RRFFQ69G5FAW".parse().unwrap();
         let session = PersonalSession {
             id: owner,
-            created_at: OffsetDateTime::UNIX_EPOCH,
+            created_at: Timestamp::UNIX_EPOCH,
             revoked_at: None,
             owner_user_id: Some(owner),
             owner_client_id: None,

@@ -1208,11 +1208,11 @@ fn verify_resend_signature(
     let timestamp = timestamp
         .parse::<i64>()
         .map_err(|error| Error::Unauthorized(format!("invalid svix timestamp: {error}")))?;
-    let signed_at = time::OffsetDateTime::from_unix_timestamp(timestamp)
+    let signed_at = jiff::Timestamp::from_second(timestamp)
         .ok()
         .ok_or_else(|| Error::Unauthorized("invalid svix timestamp".to_owned()))?;
-    let age = (time::OffsetDateTime::now_utc() - signed_at)
-        .whole_seconds()
+    let age = (jiff::Timestamp::now() - signed_at)
+        .as_secs()
         .unsigned_abs();
     if age > max_age_seconds {
         return Err(Error::Unauthorized(
