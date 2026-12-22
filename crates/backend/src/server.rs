@@ -1020,7 +1020,12 @@ async fn connection_info_handler(req: &Request) -> String {
 pub fn build_tls_server_config(config: &HttpTlsConfig) -> Result<ServerConfig, anyhow::Error> {
     let (key, chain) = config.load()?;
 
-    let mut config = rustls::ServerConfig::builder()
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .cloned()
+        .unwrap_or_else(|| rustls::crypto::aws_lc_rs::default_provider().into());
+    let mut config = ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .context("failed to select TLS protocol versions")?
         .with_no_client_auth()
         .with_single_cert(chain, key)
         .context("failed to build TLS server config")?;
