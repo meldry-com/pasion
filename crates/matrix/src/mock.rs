@@ -323,6 +323,16 @@ mod tests {
         // But another user should be
         assert!(conn.is_localpart_available("alice").await.unwrap());
 
+        // Boolean-only connectors retain their existing registration behavior.
+        assert_eq!(
+            conn.localpart_availability("test").await.unwrap(),
+            crate::LocalpartAvailability::InUse
+        );
+        assert_eq!(
+            conn.localpart_availability("alice").await.unwrap(),
+            crate::LocalpartAvailability::Available
+        );
+
         // Reserve the localpart, it should not be available anymore
         conn.reserve_localpart("alice").await;
         assert!(!conn.is_localpart_available("alice").await.unwrap());

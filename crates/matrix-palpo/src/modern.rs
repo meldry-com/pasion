@@ -8,10 +8,10 @@ use std::collections::HashSet;
 use anyhow::Context as _;
 use http::{Method, StatusCode};
 use pasion_matrix::{
-    ConnectorCapabilities, ConnectorProvider, HomeserverAdmin, MatrixUser, ProvisionRequest,
+    ConnectorCapabilities, ConnectorProvider, HomeserverAdmin, LocalpartAvailability, MatrixUser,
+    ProvisionRequest,
 };
 use serde::{Deserialize, Serialize};
-use tracing::debug;
 use url::Url;
 
 use crate::error::{M_EXCLUSIVE, M_INVALID_USERNAME, M_USER_IN_USE, PalpoResponseExt as _};
@@ -211,6 +211,10 @@ impl HomeserverAdmin for PalpoAdmin {
         }
     }
 
+    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
+        Ok(self.localpart_availability(localpart).await? == LocalpartAvailability::Available)
+    }
+
     #[tracing::instrument(
         name = "homeserver.is_localpart_available",
         skip_all,
@@ -220,11 +224,14 @@ impl HomeserverAdmin for PalpoAdmin {
         ),
         err(Debug),
     )]
-    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
+    async fn localpart_availability(
+        &self,
+        localpart: &str,
+    ) -> Result<LocalpartAvailability, anyhow::Error> {
         // Palpo will give us an error if the localpart is not ASCII, so we bail
         // out early
         if !localpart.is_ascii() {
-            return Ok(false);
+            return Ok(LocalpartAvailability::Invalid);
         }
 
         let encoded_localpart = urlencoding::encode(localpart);
@@ -237,19 +244,12 @@ impl HomeserverAdmin for PalpoAdmin {
             .context("Failed to check localpart availability from Palpo")?;
 
         match response.error_for_palpo_error().await {
-            Ok(_resp) => Ok(true),
-            Err(err)
-                if err.errcode() == Some(M_INVALID_USERNAME)
-                    || err.errcode() == Some(M_USER_IN_USE)
-                    || err.errcode() == Some(M_EXCLUSIVE) =>
-            {
-                debug!(
-                    error = &err as &dyn std::error::Error,
-                    "Localpart is not available"
-                );
-                Ok(false)
+            Ok(_) => Ok(LocalpartAvailability::Available),
+            Err(err) if err.errcode() == Some(M_INVALID_USERNAME) => {
+                Ok(LocalpartAvailability::Invalid)
             }
-
+            Err(err) if err.errcode() == Some(M_USER_IN_USE) => Ok(LocalpartAvailability::InUse),
+            Err(err) if err.errcode() == Some(M_EXCLUSIVE) => Ok(LocalpartAvailability::Reserved),
             Err(err) => Err(err).context("Failed to query localpart availability from Palpo"),
         }
     }
