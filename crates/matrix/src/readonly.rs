@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 
 use crate::{
-    ConnectorCapabilities, ConnectorProvider, HomeserverAdmin, MatrixUser, ProvisionRequest,
+    ConnectorCapabilities, ConnectorProvider, HomeserverAdmin, LocalpartAvailability, MatrixUser,
+    ProvisionRequest,
 };
 
 #[derive(Clone, Copy)]
@@ -76,8 +77,11 @@ impl<C: HomeserverAdmin> HomeserverAdmin for ReadOnlyHomeserverAdmin<C> {
         deny_write(BlockedMatrixWrite::ProvisionUser)
     }
 
-    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
-        self.source.is_localpart_available(localpart).await
+    async fn localpart_availability(
+        &self,
+        localpart: &str,
+    ) -> Result<LocalpartAvailability, anyhow::Error> {
+        self.source.localpart_availability(localpart).await
     }
 
     async fn upsert_device(

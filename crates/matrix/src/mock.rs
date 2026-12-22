@@ -154,15 +154,22 @@ impl crate::HomeserverAdmin for HomeserverAdmin {
         Ok(is_new_account)
     }
 
-    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
+    async fn localpart_availability(
+        &self,
+        localpart: &str,
+    ) -> Result<crate::LocalpartAvailability, anyhow::Error> {
         let guard = self.state.read().await;
 
         if guard.blocked_localparts.contains(localpart) {
-            return Ok(false);
+            return Ok(crate::LocalpartAvailability::Reserved);
         }
 
         let full_id = self.mxid(localpart);
-        Ok(!guard.accounts.contains_key(&full_id))
+        Ok(if guard.accounts.contains_key(&full_id) {
+            crate::LocalpartAvailability::InUse
+        } else {
+            crate::LocalpartAvailability::Available
+        })
     }
 
     async fn upsert_device(

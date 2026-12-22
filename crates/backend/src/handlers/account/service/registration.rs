@@ -23,7 +23,7 @@ use pasion_data::{
         UserRepository, UserTermsRepository,
     },
 };
-use pasion_matrix::HomeserverAdmin;
+use pasion_matrix::{HomeserverAdmin, LocalpartAvailability};
 use pasion_policy::PolicyFactory;
 use rand_chacha::rand_core::CryptoRngCore;
 use serde_json::Value;
@@ -74,7 +74,9 @@ pub enum BeginPasswordRegistrationIssue {
     InvalidInvitation,
     RegistrationDisabled,
     UsernameRequired,
+    UsernameInvalid,
     UsernameExists,
+    UsernameReserved,
     EmailOrPhoneRequired,
     EmailInvalid,
     EmailInUse,
@@ -92,12 +94,23 @@ pub enum BeginPasswordRegistrationIssue {
 }
 
 impl BeginPasswordRegistrationIssue {
+    fn from_availability(status: LocalpartAvailability) -> Option<Self> {
+        match status {
+            LocalpartAvailability::Available => None,
+            LocalpartAvailability::Invalid => Some(Self::UsernameInvalid),
+            LocalpartAvailability::InUse => Some(Self::UsernameExists),
+            LocalpartAvailability::Reserved => Some(Self::UsernameReserved),
+        }
+    }
+
     #[must_use]
     pub fn as_api_error(&self) -> String {
         match self {
             Self::InvalidInvitation => "registration_token_invalid".into(),
             Self::RegistrationDisabled => "registration_disabled".into(),
             Self::UsernameRequired => "username_required".into(),
+            Self::UsernameInvalid => "username_invalid".into(),
+            Self::UsernameReserved => "username_reserved".into(),
             Self::UsernameExists => "username_exists".into(),
             Self::EmailOrPhoneRequired => "email_or_phone_required".into(),
             Self::EmailInvalid => "email_invalid".into(),
@@ -980,9 +993,8 @@ pub async fn begin_password_registration(
     } else if repo.user().exists(&request.username).await? {
         issues.push(BeginPasswordRegistrationIssue::UsernameExists);
     } else {
-        match homeserver.is_localpart_available(&request.username).await {
-            Ok(false) => issues.push(BeginPasswordRegistrationIssue::UsernameExists),
-            Ok(true) => {}
+        match homeserver.localpart_availability(&request.username).await {
+            Ok(status) => issues.extend(BeginPasswordRegistrationIssue::from_availability(status)),
             Err(error) => {
                 tracing::warn!(
                     error = &*error as &dyn std::error::Error,
@@ -2155,6 +2167,19 @@ mod tests {
     use rand_core::SeedableRng;
 
     use super::*;
+
+    #[test]
+    fn localpart_registration_errors() {
+        for (status, expected) in [
+            (LocalpartAvailability::Invalid, Some("username_invalid")),
+            (LocalpartAvailability::Reserved, Some("username_reserved")),
+            (LocalpartAvailability::InUse, Some("username_exists")),
+            (LocalpartAvailability::Available, None),
+        ] {
+            let issue = BeginPasswordRegistrationIssue::from_availability(status);
+            assert_eq!(issue.map(|i| i.as_api_error()).as_deref(), expected);
+        }
+    }
 
     #[test]
     fn registration_resend_rejects_at_expiration_boundary() {

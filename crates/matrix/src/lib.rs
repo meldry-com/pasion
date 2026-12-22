@@ -224,6 +224,15 @@ impl ProvisionRequest {
     }
 }
 
+/// Result of checking a username with the homeserver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocalpartAvailability {
+    Available,
+    Invalid,
+    InUse,
+    Reserved,
+}
+
 /// Trait defining operations against a Matrix homeserver.
 ///
 /// Implementations can target real homeservers (e.g. via the admin API) or
@@ -306,7 +315,19 @@ pub trait HomeserverAdmin: Send + Sync {
     /// # Errors
     ///
     /// Returns an error if the homeserver is unreachable.
-    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error>;
+    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
+        Ok(self.localpart_availability(localpart).await? == LocalpartAvailability::Available)
+    }
+
+    /// Check availability and distinguish malformed names from occupied names.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the homeserver check fails.
+    async fn localpart_availability(
+        &self,
+        localpart: &str,
+    ) -> Result<LocalpartAvailability, anyhow::Error>;
 
     /// Create a device for a user on the homeserver.
     ///
@@ -488,8 +509,11 @@ where
         self.as_admin().provision_user(request).await
     }
 
-    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
-        self.as_admin().is_localpart_available(localpart).await
+    async fn localpart_availability(
+        &self,
+        localpart: &str,
+    ) -> Result<LocalpartAvailability, anyhow::Error> {
+        self.as_admin().localpart_availability(localpart).await
     }
 
     async fn upsert_device(

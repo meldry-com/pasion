@@ -211,7 +211,8 @@ fn RegisterPage(providers: ProvidersResponse, authorization_grant_id: Option<Str
                                     Ok(resp) => {
                                         let msg = match resp.error.as_deref() {
                                             Some("registration_token_invalid") => "This invitation is invalid, expired or already used. Ask your administrator for a new one.".to_owned(),
-                                            _ => resp.error.unwrap_or_else(|| "Registration failed.".to_owned()),
+                                            Some(errors) => registration_issue_messages(errors),
+                                            None => "Registration failed.".to_owned(),
                                         };
                                         error.set(Some(msg));
                                     }
@@ -635,8 +636,23 @@ fn store_email_send_time(registration_id: &str, sent_at: f64) {
     }
 }
 
+fn registration_issue_messages(errors: &str) -> String {
+    // Policy messages are free text and may themselves contain commas.
+    if errors.starts_with("policy_") {
+        return errors.to_owned();
+    }
+    errors
+        .split(", ")
+        .map(registration_error_message)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn registration_error_message(code: &str) -> String {
     match code {
+        "username_invalid" => "Use lowercase letters (a-z), digits (0-9) or these symbols (._=-/+). Leave out the @ and server name.".to_owned(),
+        "username_exists" | "username_taken" => "This username is already in use.".to_owned(),
+        "username_reserved" => "This username is reserved. Please choose another.".to_owned(),
         "invalid_code" => "Incorrect code. Please try again.".to_owned(),
         "rate_limited" => "Please wait a moment and try again.".to_owned(),
         "registration_already_completed" => {
@@ -1132,6 +1148,16 @@ pub fn RegisterFinish(id: String) -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn registration_username_messages() {
+        let message = registration_issue_messages("username_invalid, email_invalid");
+        assert!(message.contains("lowercase"));
+        assert!(message.contains("valid email"));
+        assert!(!message.contains("already in use"));
+        assert!(registration_issue_messages("username_exists").contains("already in use"));
+        assert!(registration_issue_messages("username_reserved").contains("reserved"));
+    }
 
     #[test]
     fn registration_only_advances_to_explicit_steps() {

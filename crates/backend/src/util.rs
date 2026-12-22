@@ -902,6 +902,34 @@ mod embedding_tests {
             .mount(&mock)
             .await;
         assert!(!hs.is_localpart_available("louise").await.unwrap());
+        use pasion_matrix::LocalpartAvailability;
+        assert_eq!(
+            hs.localpart_availability("louise").await.unwrap(),
+            LocalpartAvailability::InUse
+        );
+        for (name, code, expected) in [
+            (
+                "Alice",
+                "M_INVALID_USERNAME",
+                LocalpartAvailability::Invalid,
+            ),
+            ("reserved", "M_EXCLUSIVE", LocalpartAvailability::Reserved),
+        ] {
+            Mock::given(method("GET"))
+                .and(path("/_palpo/mas/is_localpart_available"))
+                .and(query_param("localpart", name))
+                .respond_with(ResponseTemplate::new(400).set_body_json(serde_json::json!({
+                    "errcode":code, "error":"Unavailable"
+                })))
+                .mount(&mock)
+                .await;
+            assert_eq!(hs.localpart_availability(name).await.unwrap(), expected);
+            assert!(!hs.is_localpart_available(name).await.unwrap());
+        }
+        assert_eq!(
+            hs.localpart_availability("中文").await.unwrap(),
+            LocalpartAvailability::Invalid
+        );
         Mock::given(method("GET"))
             .and(path("/_palpo/mas/query_user"))
             .and(query_param("localpart", "missing"))
