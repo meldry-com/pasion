@@ -154,22 +154,15 @@ impl crate::HomeserverAdmin for HomeserverAdmin {
         Ok(is_new_account)
     }
 
-    async fn localpart_availability(
-        &self,
-        localpart: &str,
-    ) -> Result<crate::LocalpartAvailability, anyhow::Error> {
+    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
         let guard = self.state.read().await;
 
         if guard.blocked_localparts.contains(localpart) {
-            return Ok(crate::LocalpartAvailability::Reserved);
+            return Ok(false);
         }
 
         let full_id = self.mxid(localpart);
-        Ok(if guard.accounts.contains_key(&full_id) {
-            crate::LocalpartAvailability::InUse
-        } else {
-            crate::LocalpartAvailability::Available
-        })
+        Ok(!guard.accounts.contains_key(&full_id))
     }
 
     async fn upsert_device(
@@ -329,6 +322,16 @@ mod tests {
         assert!(!conn.is_localpart_available("test").await.unwrap());
         // But another user should be
         assert!(conn.is_localpart_available("alice").await.unwrap());
+
+        // Boolean-only connectors retain their existing registration behavior.
+        assert_eq!(
+            conn.localpart_availability("test").await.unwrap(),
+            crate::LocalpartAvailability::InUse
+        );
+        assert_eq!(
+            conn.localpart_availability("alice").await.unwrap(),
+            crate::LocalpartAvailability::Available
+        );
 
         // Reserve the localpart, it should not be available anymore
         conn.reserve_localpart("alice").await;

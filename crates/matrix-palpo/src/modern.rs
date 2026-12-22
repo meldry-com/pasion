@@ -211,6 +211,10 @@ impl HomeserverAdmin for PalpoAdmin {
         }
     }
 
+    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
+        Ok(self.localpart_availability(localpart).await? == LocalpartAvailability::Available)
+    }
+
     #[tracing::instrument(
         name = "homeserver.is_localpart_available",
         skip_all,

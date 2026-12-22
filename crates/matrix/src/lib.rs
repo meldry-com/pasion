@@ -315,11 +315,11 @@ pub trait HomeserverAdmin: Send + Sync {
     /// # Errors
     ///
     /// Returns an error if the homeserver is unreachable.
-    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
-        Ok(self.localpart_availability(localpart).await? == LocalpartAvailability::Available)
-    }
+    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error>;
 
     /// Check availability and distinguish malformed names from occupied names.
+    /// Connectors that only expose a boolean retain the previous registration
+    /// behavior of treating unavailable names as taken.
     ///
     /// # Errors
     ///
@@ -327,7 +327,13 @@ pub trait HomeserverAdmin: Send + Sync {
     async fn localpart_availability(
         &self,
         localpart: &str,
-    ) -> Result<LocalpartAvailability, anyhow::Error>;
+    ) -> Result<LocalpartAvailability, anyhow::Error> {
+        Ok(if self.is_localpart_available(localpart).await? {
+            LocalpartAvailability::Available
+        } else {
+            LocalpartAvailability::InUse
+        })
+    }
 
     /// Create a device for a user on the homeserver.
     ///
@@ -507,6 +513,10 @@ where
 
     async fn provision_user(&self, request: &ProvisionRequest) -> Result<bool, anyhow::Error> {
         self.as_admin().provision_user(request).await
+    }
+
+    async fn is_localpart_available(&self, localpart: &str) -> Result<bool, anyhow::Error> {
+        self.as_admin().is_localpart_available(localpart).await
     }
 
     async fn localpart_availability(

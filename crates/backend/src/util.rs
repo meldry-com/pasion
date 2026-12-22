@@ -882,6 +882,7 @@ mod embedding_tests {
 
     #[tokio::test]
     async fn palpo_existing_account_contract() {
+        use pasion_matrix::LocalpartAvailability;
         use wiremock::matchers::query_param;
         crate::handlers::test_utils::setup();
         let mock = MockServer::start().await;
@@ -902,7 +903,6 @@ mod embedding_tests {
             .mount(&mock)
             .await;
         assert!(!hs.is_localpart_available("louise").await.unwrap());
-        use pasion_matrix::LocalpartAvailability;
         assert_eq!(
             hs.localpart_availability("louise").await.unwrap(),
             LocalpartAvailability::InUse
