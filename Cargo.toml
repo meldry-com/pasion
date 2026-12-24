@@ -172,7 +172,7 @@ minijinja = { version = "2.24.0", features = [
 ] }
 minijinja-contrib = { version = "2.24.0", features = ["pycompat"] }
 nonzero_ext = "0.3.0"
-opendal = { version = "0.59", features = ["services-fs", "services-s3"] }
+opendal = { version = "0.60", features = ["services-fs", "services-s3"] }
 cedar-policy = "4.13"
 opentelemetry = { version = "0.33.0", features = ["trace", "metrics"] }
 opentelemetry-http = { version = "0.33.0", features = ["reqwest"] }
